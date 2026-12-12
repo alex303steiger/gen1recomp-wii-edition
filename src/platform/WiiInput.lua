@@ -17,7 +17,7 @@ local NUNCHUK_KEYS = { c = "q", z = "e" }
 local CLASSIC_KEYS = {
   up = "up", down = "down", left = "left", right = "right",
   a = "z", b = "x", ["+"] = "return", ["-"] = "tab",
-  l = "q", zl = "q", r = "e", zr = "e",
+  x = "q", y = "e", l = "q", zl = "q", r = "e", zr = "e",
 }
 
 local previous = {}

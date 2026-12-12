@@ -8,6 +8,7 @@ local function compute()
   local osName = (love and love.system and love.system.getOS and love.system.getOS())
     or "Unknown"
   -- WiiLÖVE reports getConsole() rather than LÖVE's getOS().
+  local system = love and love.system
   if osName == "Unknown" and system and type(system.getConsole) == "function" then
     local ok, consoleName = pcall(system.getConsole)
     if ok and consoleName == "Wii" then osName = "Wii" end
