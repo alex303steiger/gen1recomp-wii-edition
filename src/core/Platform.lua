@@ -7,9 +7,15 @@ local cached
 local function compute()
   local osName = (love and love.system and love.system.getOS and love.system.getOS())
     or "Unknown"
+  -- WiiLÖVE reports getConsole() rather than LÖVE's getOS().
+  if osName == "Unknown" and system and type(system.getConsole) == "function" then
+    local ok, consoleName = pcall(system.getConsole)
+    if ok and consoleName == "Wii" then osName = "Wii" end
+  end
   local nx = osName == "NX"
   local uwp = osName == "UWP"
   local ps4 = osName == "PS4"
+  local wii = osName == "Wii"
   local mobile = osName == "Android" or osName == "iOS"
   local nativePicker = love and love.system
     and type(love.system.pickFile) == "function"
@@ -20,14 +26,15 @@ local function compute()
     nx = nx,
     uwp = uwp,
     ps4 = ps4,
+    wii = wii,
     mobile = mobile,
-    console = nx or uwp or ps4,
+    console = nx or uwp or ps4 or wii,
     hasNativePicker = nativePicker,
     canSpawnProcess = osName == "OS X" or osName == "Windows" or osName == "Linux",
     romImportMode = (nx or ps4) and "save-directory"
       or (nativePicker and "native-picker")
       or "desktop",
-    networkValidated = not nx and not uwp and not ps4,
+    networkValidated = not nx and not uwp and not ps4 and not wii,
     -- networkValidated is the self-updater's gate and stays a per-platform
     -- policy call: a console package cannot replace itself on disk, so that
     -- answer never depends on whether a transport exists.  Fetching a mod
@@ -38,7 +45,8 @@ local function compute()
     -- (#597).  The UWP LOVE backend does not export that bridge yet, so this
     -- still resolves false on Xbox and the launcher still says so, but the
     -- day the backend grows one, nothing here or in RomImporter has to change.
-    canFetchRemote = (not nx and not uwp and not ps4) or nativeHttp,
+    -- WiiLÖVE does not expose a native HTTP download bridge.
+    canFetchRemote = (not nx and not uwp and not ps4 and not wii) or nativeHttp,
     -- How a gamepad drives the launcher when it is the only input: the Switch
     -- moves a virtual cursor, Xbox and PS4 move a focus ring (the highlighted
     -- control is the selected one; Y/Triangle still toggles the cursor).  nil
@@ -66,6 +74,10 @@ end
 
 function Platform.isPS4()
   return Platform.detect().ps4
+end
+
+function Platform.isWii()
+  return Platform.detect().wii
 end
 
 function Platform.isDesktop()

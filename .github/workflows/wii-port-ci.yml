@@ -1,0 +1,22 @@
+name: Wii port source checks
+
+on:
+  push:
+    branches: [wii-port/bringup]
+  pull_request:
+    branches: [wii-port/bringup]
+
+permissions:
+  contents: read
+
+jobs:
+  wii-lua-adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+      - name: Wii platform and controller tests
+        run: luajit tests/engine/platform_wii_test.lua

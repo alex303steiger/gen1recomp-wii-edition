@@ -15,6 +15,11 @@ if os.getenv("POKEPORT_JIT") == "0" and jit and jit.off then
   print("[info] jit off")
 end
 
+-- WiiLÖVE is a separate Wii Lua framework, not full LÖVE 11.5.
+-- Install only the compatibility aliases it genuinely supports.
+local WiiCompat = require("src.platform.WiiCompat")
+local IS_WII = WiiCompat.install()
+
 local SwitchDiagnostics = require("src.debug.SwitchDiagnostics")
 
 -- Global emergency quit: holding Start + Select for 5 seconds forcefully terminates LOVE.
@@ -1072,6 +1077,9 @@ function love.load(args)
 end
 
 function love.update(dt)
+  -- WiiLÖVE exposes polled Wii Remote state rather than SDL joystick events.
+  -- Route digital button transitions through the app's existing key handlers.
+  if IS_WII then require("src.platform.WiiInput").update() end
   -- checkEmergencyQuit runs from love.run each frame; calling it here too
   -- would double-count dt and fire the 5s hold after 2.5s.
   HostDisplay.update(dt)
