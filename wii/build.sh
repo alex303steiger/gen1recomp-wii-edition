@@ -8,6 +8,7 @@ WIILOVE_COMMIT="6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3"
 PATCHES=(
   "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
   "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"
+  "$ROOT/wii/patches/0003-wiilove-startup-diagnostics.patch"
 )
 
 fail() {
