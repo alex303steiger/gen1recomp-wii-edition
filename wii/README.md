@@ -16,8 +16,10 @@ bash wii/build.sh
 
 The script pins WiiLÖVE to commit
 `6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3`, applies the tracked patches,
-adds the legacy libogc-mod linker memory symbols without mixing in a second
-libogc CRT, builds the runtime DOL, and packages the Gen1Recomp Lua source/data
+selects libogc-mod's actual `_start` CRT entry (the archived runtime predates
+the modern `__app_start` name), adds the legacy linker memory symbols without
+mixing in a second libogc CRT, verifies that the ELF entry address equals
+`_start`, builds the runtime DOL, and packages the Gen1Recomp Lua source/data
 under `dist/wii/apps/Gen1Recomp`.
 
 The generated ZIP is explicitly a development artifact. It is not a release
@@ -34,8 +36,11 @@ The source-check workflow verifies that all patches apply to the pinned
 upstream WiiLÖVE source. The build script keeps the custom `libogc-mod`
 archive set (including WiiLÖVE's modified APIs and AESND implementation). It defines the legacy
 stack, interrupt-stack, GX-register and heap symbols from the devkitPPC Wii
-linker layout on the final link command. It deliberately does not append the
-stock `libogc.a`, because that archive contributes a second CRT and newlib
-syscall implementation which conflict with `libogc-mod`. The source-check
-workflow validates this generated linker configuration; it does not claim a
-native PowerPC compile or Wii hardware test.
+linker layout on the final link command. It explicitly selects and forces the
+legacy CRT's `_start` symbol because the current devkitPPC linker script's
+default `__app_start` symbol is not exported by this archived libogc-mod CRT.
+The build refuses to package an ELF unless its entry address matches `_start`.
+It deliberately does not append the stock `libogc.a`, because that archive
+contributes a second CRT and newlib syscall implementation which conflict with
+`libogc-mod`. Source checks do not claim a native PowerPC compile or Wii
+hardware test.
