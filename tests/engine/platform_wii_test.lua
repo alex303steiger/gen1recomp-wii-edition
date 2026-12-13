@@ -171,7 +171,7 @@ _G.love = {
     isConnected = function(id) return id == 0 or id == 1 end,
     getExtension = function(id) return id == 0 and "Nunchuk" or "Classic Controller" end,
     isDown = function(id, button)
-      if id == 0 then return button == "up" or button == "a" or button == "c" end
+      if id == 0 then return button == "up" or button == "a" or button == "c" or button == "+" end
       return button == "a"
     end,
     isClassicDown = function(id, button) return id == 1 and button == "right" end,
@@ -183,6 +183,8 @@ eq(WiiInput.update(), true, "controller poll succeeds")
 eq(held.up, true, "Wiimote D-pad maps to movement")
 eq(held.z, true, "Wiimote A maps to game A")
 eq(held.q, true, "Nunchuk C maps to L")
+eq(held.kpenter, true, "Wii Remote Plus maps to Start, not A")
+eq(held.return, nil, "Wii Remote Plus does not trigger A")
 eq(held.right, true, "Classic Controller maps digital D-pad")
 _G.love.wiimote.isConnected = function(id) return id == 1 end
 _G.love.wiimote.isDown = function(id, button) return id == 1 and button == "a" end
