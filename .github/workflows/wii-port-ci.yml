@@ -125,7 +125,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ELF="$GITHUB_WORKSPACE/build/wii/wiilove/bin/wiilove.elf"
+          ELF="$GITHUB_WORKSPACE/dist/build/wii/wiilove/bin/wiilove.elf"
           test -s "$ELF"
           mkdir -p "$RUNNER_TEMP/elf-user/Config"
           cat > "$RUNNER_TEMP/elf-user/Config/Dolphin.ini" <<'DOLPHININI'
@@ -158,9 +158,13 @@ jobs:
       - name: Execute DOL in Dolphin and verify startup display
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
+          echo "Workspace: $GITHUB_WORKSPACE"
+          echo "Downloaded artifact contents:"
+          find "$GITHUB_WORKSPACE/dist" -maxdepth 5 -type f -printf "%p %s bytes\\n" | head -40
           DOL="$GITHUB_WORKSPACE/dist/wii/apps/Gen1Recomp/boot.dol"
           test -s "$DOL"
+          echo "DOL verified: $DOL ($(stat -c %s "$DOL") bytes)"
           mkdir -p "$RUNNER_TEMP/dolphin-user/Wii" "$RUNNER_TEMP/dolphin-user/Config" "$RUNNER_TEMP/sd-staging"
           # Pre-answer Dolphin's first-run opt-in prompt so it cannot block headless boot.
           cat > "$RUNNER_TEMP/dolphin-user/Config/Dolphin.ini" <<'DOLPHININI'
