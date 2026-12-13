@@ -24,12 +24,15 @@ The initial Wii integration in this branch is deliberately narrow:
 This does not yet make Gen1Recomp boot or play on Wii.
 
 The branch now includes a pinned WiiLÖVE build script at `wii/build.sh` and
-a tracked runtime patch at `wii/patches/0001-wiilove-filesystem-api.patch`.
-The patch adds the filesystem operations needed by the ROM importer and save
-cache, including directory enumeration and binary-safe writes. CI checks that
-the patch applies to the pinned upstream source, validates the Lua entrypoints
-and build-script syntax, and runs the controller/platform adapter tests.
-These checks do **not** constitute a PowerPC build or Wii hardware test.
+tracked runtime patches under `wii/patches/`. The patches add the filesystem
+operations needed by the ROM importer and save cache, including directory
+enumeration and binary-safe writes. The build script supplies the legacy
+libogc-mod stack, interrupt-stack, GX-register and heap symbols via linker
+definitions; it does not mix the incompatible stock libogc CRT into the link.
+CI checks that the patches apply to the pinned upstream source, validates the
+linker configuration and Lua entrypoints, checks build-script syntax, and runs
+the controller/platform adapter tests. These checks do **not** constitute a
+PowerPC build or Wii hardware test.
 
 ## Blocking compatibility work
 
