@@ -1,11 +1,7 @@
 diff --git a/Makefile b/Makefile
 --- a/Makefile
 +++ b/Makefile
-@@ -83,5 +83,7 @@ LIBS	:=	-lgrrlib-mod -lpngu-mod -lpng -ljpeg \
- 			-laudiogc -laesnd \
- 			-lluajit \
- 			-lwiiuse -lfat \
+@@ -88,1 +88,2 @@
 -			-lbte -logc -lm
-+			-lbte -logc \
-+			$(DEVKITPRO)/libogc/lib/wii/libogc.a \
-+			-lm
++			-lbte -logc -lm
++			$(DEVKITPRO)/libogc/lib/wii/libogc.a
