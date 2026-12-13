@@ -1,4 +1,4 @@
-name: Wii port source checks
+name: Wii port source checks and cross-build
 
 on:
   push:
@@ -54,3 +54,39 @@ jobs:
         run: bash -n wii/build.sh
       - name: Wii platform and controller tests
         run: luajit tests/engine/platform_wii_test.lua
+
+  wii-cross-build:
+    name: Build actual Wii DOL
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitppc:20261102
+    env:
+      DEVKITPRO: /opt/devkitpro
+      DEVKITPPC: /opt/devkitpro/devkitPPC
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure compiler path
+        run: echo "$DEVKITPPC/bin" >> "$GITHUB_PATH"
+      - name: Install pinned WiiLÖVE dependencies
+        run: |
+          printf '\n[htv-dkp-libs]\nSigLevel = Optional TrustedOnly\nServer = https://raw.githubusercontent.com/HTV04/htv-dkp-libs/main/repo\n' >> /opt/devkitpro/pacman/etc/pacman.conf
+          dkp-pacman -Sy --noconfirm
+          dkp-pacman -S --needed --noconfirm \
+            libfat-mod-ogc libogc-mod ppc-freetype \
+            wii-audiogc wii-grrlib-mod wii-luajit \
+            ppc-bzip2 ppc-libjpeg-turbo ppc-libpng ppc-libpngu-mod ppc-zlib
+          powerpc-eabi-gcc --version
+          dkp-pacman -Q libfat-mod-ogc libogc-mod ppc-freetype wii-audiogc wii-grrlib-mod wii-luajit
+      - name: Build and validate Wii Homebrew Channel package
+        run: |
+          bash wii/build.sh
+          test -s dist/wii/apps/Gen1Recomp/boot.dol
+          file dist/wii/apps/Gen1Recomp/boot.dol
+      - name: Upload Wii DOL and development package
+        uses: actions/upload-artifact@v4
+        with:
+          name: gen1recomp-wii-cross-build
+          if-no-files-found: error
+          path: |
+            dist/wii/apps/Gen1Recomp/boot.dol
+            dist/gen1recomp-wii-homebrew-dev.zip
