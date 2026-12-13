@@ -116,13 +116,11 @@ jobs:
       - name: Install Dolphin and virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak xvfb imagemagick tesseract-ocr dosfstools mtools unzip libxcb-cursor0 dbus-x11 xdg-utils
-          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          sudo flatpak install --system --noninteractive flathub org.DolphinEmu.dolphin-emu
+          sudo apt-get install -y dolphin-emu xvfb imagemagick tesseract-ocr dosfstools mtools unzip libxcb-cursor0 dbus-x11 xdg-utils
           mkdir -p "$RUNNER_TEMP/xdg-runtime"
           chmod 700 "$RUNNER_TEMP/xdg-runtime"
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          dbus-run-session -- xvfb-run -a flatpak run org.DolphinEmu.dolphin-emu --version
+          dbus-run-session -- xvfb-run -a dolphin-emu --version
       - name: Validate linked ELF metadata
         shell: bash
         run: |
@@ -159,7 +157,7 @@ jobs:
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
           dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
-            setsid flatpak run --filesystem=host --socket=x11 --share=ipc --device=dri org.DolphinEmu.dolphin-emu \
+            setsid dolphin-emu \
               --user="$RUNNER_TEMP/control-user" --batch \
               --video_backend="Software Renderer" --exec="$CONTROL_DOL" \
               > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
@@ -229,7 +227,7 @@ jobs:
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
           dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
-            setsid flatpak run --filesystem=host --socket=x11 --share=ipc --device=dri org.DolphinEmu.dolphin-emu \
+            setsid dolphin-emu \
               --user="$RUNNER_TEMP/dolphin-user" --batch \
               --config=Core.WiiSDCard=true \
               --video_backend="Software Renderer" --exec="$DOL" \
