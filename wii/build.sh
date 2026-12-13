@@ -106,7 +106,7 @@ DOL="$WIILOVE_DIR/bin/wiilove.dol"
 # startup routine. This catches the old __app_start fallback that produced a
 # DOL but froze before the application could initialize.
 ENTRY_HEX="$(powerpc-eabi-readelf -h "$ELF" | sed -n 's/.*Entry point address: *//p')"
-START_HEX="$(powerpc-eabi-nm -n "$ELF" | awk '$3 == "_start" { print $1; exit }')"
+START_HEX="$(powerpc-eabi-nm -n "$ELF" | awk '$3 == "_start" && !found { print $1; found=1 }')"
 [[ -n "$ENTRY_HEX" ]] || fail "could not read the ELF entry point"
 [[ -n "$START_HEX" ]] || fail "libogc-mod CRT symbol _start is missing from the ELF"
 ENTRY_VALUE=$((ENTRY_HEX))
