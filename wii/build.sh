@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_ROOT="${BUILD_ROOT:-$ROOT/build/wii}"
 WIILOVE_DIR="$BUILD_ROOT/wiilove"
 WIILOVE_COMMIT="6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3"
-PATCH="$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
+PATCHES=(\n  "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"\n  "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"\n)
 
 fail() {
   printf 'Wii build setup error: %s\n' "$*" >&2
@@ -45,7 +45,7 @@ REPO_HELP
   fi
 fi
 
-[[ -f "$PATCH" ]] || fail "missing runtime patch: $PATCH"
+for patch in "${PATCHES[@]}"; do\n  [[ -f "$patch" ]] || fail "missing runtime patch: $patch"\ndone
 mkdir -p "$BUILD_ROOT"
 
 if [[ ! -d "$WIILOVE_DIR/.git" ]]; then
