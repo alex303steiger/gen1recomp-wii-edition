@@ -142,11 +142,10 @@ jobs:
           import struct, sys
           path = sys.argv[1]
           header = bytearray(0x100)
-          struct.pack_into(">I", header, 0x00, 0x100)       # text section 0 file offset
-          struct.pack_into(">I", header, 0x48, 0x80004000)  # text section 0 load address
-          struct.pack_into(">I", header, 0x90, 4)          # one PPC branch instruction
-          struct.pack_into(">I", header, 0xE0, 0x80004000) # DOL entry point
-          # 'b .' loops forever. A valid DOL loader must execute it without a CPU exception.
+          struct.pack_into(">I", header, 0x00, 0x100)
+          struct.pack_into(">I", header, 0x48, 0x80004000)
+          struct.pack_into(">I", header, 0x90, 4)
+          struct.pack_into(">I", header, 0xE0, 0x80004000)
           open(path, "wb").write(header + struct.pack(">I", 0x48000000))
           PY
           mkdir -p "$RUNNER_TEMP/control-user/Config"
@@ -155,29 +154,26 @@ jobs:
           Enabled = False
           PermissionAsked = True
           DOLPHININI
-          export CONTROL_DOL RUNNER_TEMP
-          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          timeout 25s dbus-run-session -- xvfb-run -a bash -c '
-            set -euo pipefail
-            dolphin-emu \
-              --user="$RUNNER_TEMP/control-user" \
-              --video_backend="Software Renderer" --exec="$CONTROL_DOL" \
-              > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
-            emulator_pid=$!
-            sleep 5
-            process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
-            if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
-              wait "$emulator_pid" || true
-              echo "Dolphin control process exited before executing the minimal DOL (state: ${process_state:-missing})." >&2
-              cat "$RUNNER_TEMP/control-dolphin.log"
-              exit 1
-            fi
-            import -window root "$RUNNER_TEMP/control-dolphin-screen.png"
-            kill -TERM "$emulator_pid" 2>/dev/null || true
-            sleep 1
-            kill -KILL "$emulator_pid" 2>/dev/null || true
-            wait "$emulator_pid" 2>/dev/null || true
-          '
+          cat > "$RUNNER_TEMP/run-control-dolphin.sh" <<'CONTROL'
+          set -euo pipefail
+          dolphin-emu --user="$RUNNER_TEMP/control-user" --video_backend="Software Renderer" --exec="$CONTROL_DOL" > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
+          emulator_pid=$!
+          sleep 5
+          process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+          if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
+            wait "$emulator_pid" || true
+            echo "Dolphin control process exited before the minimal DOL ran (state: ${process_state:-missing})." >&2
+            cat "$RUNNER_TEMP/control-dolphin.log"
+            exit 1
+          fi
+          import -window root "$RUNNER_TEMP/control-dolphin-screen.png"
+          kill -TERM "$emulator_pid" 2>/dev/null || true
+          sleep 1
+          kill -KILL "$emulator_pid" 2>/dev/null || true
+          wait "$emulator_pid" 2>/dev/null || true
+          CONTROL
+          export CONTROL_DOL RUNNER_TEMP XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
+          timeout 25s dbus-run-session -- xvfb-run -a bash "$RUNNER_TEMP/run-control-dolphin.sh"
           test -s "$RUNNER_TEMP/control-dolphin-screen.png"
           tesseract "$RUNNER_TEMP/control-dolphin-screen.png" "$RUNNER_TEMP/control-dolphin-screen" 2>/dev/null || true
           cat "$RUNNER_TEMP/control-dolphin-screen.txt" || true
@@ -236,44 +232,60 @@ jobs:
           echo "Dolphin executable: $DOLPHIN_BIN"
           readlink -f "$DOLPHIN_BIN"
           file "$DOLPHIN_BIN"
-          export DOL RUNNER_TEMP DOLPHIN_BIN
-          export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          timeout 70s dbus-run-session -- xvfb-run -a bash -c '
-            set -euo pipefail
-            "$DOLPHIN_BIN" \
-              --user="$RUNNER_TEMP/dolphin-user" \
-              --config=Core.WiiSDCard=true \
-              --video_backend="Software Renderer" --exec="$DOL" \
-              > "$RUNNER_TEMP/dolphin.log" 2>&1 &
-            emulator_pid=$!
-            cleanup() {
-              kill -INT "$emulator_pid" 2>/dev/null || true
-              for _ in {1..10}; do
-                state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
-                [ -z "$state" ] || [[ "$state" == Z* ]] && break
-                sleep 0.5
-              done
+          cat > "$RUNNER_TEMP/run-dolphin.sh" <<'DOLPHIN'
+          set -euo pipefail
+          "$DOLPHIN_BIN" --user="$RUNNER_TEMP/dolphin-user" --config=Core.WiiSDCard=true --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
+          emulator_pid=$!
+          cleanup() {
+            kill -INT "$emulator_pid" 2>/dev/null || true
+            for _ in {1..10}; do
               state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
-              if [ -n "$state" ] && [[ "$state" != Z* ]]; then
-                kill -TERM "$emulator_pid" 2>/dev/null || true
-                sleep 1
-                kill -KILL "$emulator_pid" 2>/dev/null || true
-              fi
-              wait "$emulator_pid" 2>/dev/null || true
-            }
-            trap cleanup EXIT
-            sleep 35
-            echo "===== Dolphin process diagnostics ====="
-            ps -eo pid,ppid,pgid,stat,args | grep -E "[d]olphin|[D]olphin" || true
-            echo "===== Visible X11 windows ====="
-            xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r id; do
-              xdotool getwindowname "$id" 2>/dev/null | sed "s/^/window $id: /" || true
-              xdotool getwindowgeometry --shell "$id" 2>/dev/null || true
+              if [ -z "$state" ] || [[ "$state" == Z* ]]; then break; fi
+              sleep 0.5
             done
-            echo "===== X11 window tree ====="
-            xwininfo -root -tree 2>&1 | tail -80 || true
-            echo "===== Dolphin log before capture ====="
-            cat "$RUNNER_TEMP/dolphin.log" || true
+            state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+            if [ -n "$state" ] && [[ "$state" != Z* ]]; then
+              kill -TERM "$emulator_pid" 2>/dev/null || true
+              sleep 1
+              kill -KILL "$emulator_pid" 2>/dev/null || true
+            fi
+            wait "$emulator_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          sleep 35
+          echo "===== Dolphin process diagnostics ====="
+          ps -eo pid,ppid,pgid,stat,args | grep -E "[d]olphin|[D]olphin" || true
+          echo "===== Visible X11 windows ====="
+          xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r id; do
+            xdotool getwindowname "$id" 2>/dev/null | sed "s/^/window $id: /" || true
+            xdotool getwindowgeometry --shell "$id" 2>/dev/null || true
+          done
+          echo "===== X11 window tree ====="
+          xwininfo -root -tree 2>&1 | tail -80 || true
+          echo "===== Dolphin log before capture ====="
+          cat "$RUNNER_TEMP/dolphin.log" || true
+          process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+          if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
+            wait "$emulator_pid" || true
+            echo "Dolphin exited before the 35-second boot observation window (state: ${process_state:-missing})." >&2
+            cat "$RUNNER_TEMP/dolphin.log"
+            exit 1
+          fi
+          window_id="$(xdotool search --onlyvisible --class dolphin-emu | head -n1 || true)"
+          if [ -n "$window_id" ]; then
+            echo "Capturing Dolphin window $window_id"
+            xdotool windowmap "$window_id" || true
+            xdotool windowactivate --sync "$window_id" || true
+            sleep 2
+            import -window "$window_id" "$RUNNER_TEMP/dolphin-screen.png"
+          else
+            echo "Dolphin GUI window not found; capturing X11 root for diagnostics."
+            import -window root "$RUNNER_TEMP/dolphin-screen.png"
+          fi
+          DOLPHIN
+          export DOL RUNNER_TEMP DOLPHIN_BIN XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
+          timeout 70s dbus-run-session -- xvfb-run -a bash "$RUNNER_TEMP/run-dolphin.sh"
+          cat "$RUNNER_TEMP/dolphin.log" || true
             process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
             if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
               wait "$emulator_pid" || true
