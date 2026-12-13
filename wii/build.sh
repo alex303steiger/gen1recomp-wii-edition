@@ -21,7 +21,6 @@ command -v git >/dev/null 2>&1 || fail "git is required"
 command -v make >/dev/null 2>&1 || fail "GNU make is required"
 command -v zip >/dev/null 2>&1 || fail "zip is required to package the Homebrew Channel app"
 command -v powerpc-eabi-gcc >/dev/null 2>&1 || fail "powerpc-eabi-gcc is not on PATH"
-[[ -s "$DEVKITPRO/libogc/lib/wii/libogc.a" ]] || fail "standard devkitPro libogc archive is missing: $DEVKITPRO/libogc/lib/wii/libogc.a"
 
 # WiiLÖVE's Makefile depends on these exact packages from htv-dkp-libs.
 if command -v pacman >/dev/null 2>&1; then
@@ -67,16 +66,24 @@ for patch in "${PATCHES[@]}"; do
   git -C "$WIILOVE_DIR" apply "$patch"
 done
 
-# The archived libogc-mod supplies WiiLÖVE's legacy APIs (including
-# AESND_AllocateVoice), but not the current devkitPPC CRT entry/linker symbols.
-# Add stock libogc after the custom archive so only missing startup symbols
-# are drawn from it.
-if ! grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile"; then
-  awk '{ if ($0 ~ /^[[:space:]]*-lbte -logc -lm$/) sub(/-lbte -logc -lm/, "-lbte -logc $(DEVKITPRO)/libogc/lib/wii/libogc.a -lm"); print }' \
-    "$WIILOVE_DIR/Makefile" > "$WIILOVE_DIR/Makefile.wii"
-  mv "$WIILOVE_DIR/Makefile.wii" "$WIILOVE_DIR/Makefile"
+# WiiLÖVE's archived libogc-mod uses legacy linker symbols. Do not mix
+# the modern stock libogc archive into this link: it brings a second CRT and
+# newlib syscall implementation, causing duplicate __system_argv and locks.
+# The devkitPPC Wii linker script provides __bss_end; supply the legacy stack,
+# interrupt-stack, GX register, and heap symbols expected by libogc-mod.
+if ! grep -Fq -- '--defsym=__stack_addr' "$WIILOVE_DIR/Makefile"; then
+  cat >> "$WIILOVE_DIR/Makefile" <<'MAKE'
+LDFLAGS += -Wl,--defsym=__stack_end=__bss_end \
+  -Wl,--defsym=__stack_addr=__bss_end+0x20000 \
+  -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
+  -Wl,--defsym=__intrstack_end=__bss_end+0x20000 \
+  -Wl,--defsym=__gxregs=0x817ff000 \
+  -Wl,--defsym=__end__=__bss_end
+MAKE
 fi
-grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile" || fail "could not add standard libogc startup archive"
+for symbol in __stack_addr __stack_end __intrstack_addr __intrstack_end __gxregs __end__; do
+  grep -Fq -- "--defsym=$symbol" "$WIILOVE_DIR/Makefile" || fail "missing legacy linker definition: $symbol"
+done
 
 printf '\nBuilding pinned WiiLÖVE runtime...\n'
 make -C "$WIILOVE_DIR" WIILOVE_BUILD=debug WIILOVE_MODE=debug
