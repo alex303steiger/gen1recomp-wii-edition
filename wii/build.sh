@@ -21,6 +21,8 @@ command -v git >/dev/null 2>&1 || fail "git is required"
 command -v make >/dev/null 2>&1 || fail "GNU make is required"
 command -v zip >/dev/null 2>&1 || fail "zip is required to package the Homebrew Channel app"
 command -v powerpc-eabi-gcc >/dev/null 2>&1 || fail "powerpc-eabi-gcc is not on PATH"
+command -v powerpc-eabi-nm >/dev/null 2>&1 || fail "powerpc-eabi-nm is not on PATH"
+command -v powerpc-eabi-readelf >/dev/null 2>&1 || fail "powerpc-eabi-readelf is not on PATH"
 
 # WiiLÖVE's Makefile depends on these exact packages from htv-dkp-libs.
 if command -v pacman >/dev/null 2>&1; then
@@ -69,11 +71,15 @@ done
 # WiiLÖVE's archived libogc-mod uses legacy linker symbols. Do not mix
 # the modern stock libogc archive into this link: it brings a second CRT and
 # newlib syscall implementation, causing duplicate __system_argv and locks.
+# libogc-mod's CRT exports the legacy _start symbol, while the modern
+# devkitPPC linker script names __app_start as its default entry. Select the
+# actual libogc-mod CRT entry explicitly and force its archive member to link.
 # The devkitPPC Wii linker script provides __bss_end; supply the legacy stack,
 # interrupt-stack, GX register, and heap symbols expected by libogc-mod.
-if ! grep -Fq -- '--defsym=__stack_addr' "$WIILOVE_DIR/Makefile"; then
+if ! grep -Fq -- '-Wl,-e,_start' "$WIILOVE_DIR/Makefile"; then
   cat >> "$WIILOVE_DIR/Makefile" <<'MAKE'
-LDFLAGS += -Wl,--defsym=__stack_end=__bss_end \
+LDFLAGS += -Wl,-e,_start -Wl,-u,_start \
+  -Wl,--defsym=__stack_end=__bss_end \
   -Wl,--defsym=__stack_addr=__bss_end+0x20000 \
   -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
   -Wl,--defsym=__intrstack_end=__bss_end+0x20000 \
@@ -81,6 +87,8 @@ LDFLAGS += -Wl,--defsym=__stack_end=__bss_end \
   -Wl,--defsym=__end__=__bss_end
 MAKE
 fi
+grep -Fq -- '-Wl,-e,_start' "$WIILOVE_DIR/Makefile" || fail "missing libogc-mod CRT entry selection"
+grep -Fq -- '-Wl,-u,_start' "$WIILOVE_DIR/Makefile" || fail "missing forced libogc-mod CRT startup object"
 for symbol in __stack_addr __stack_end __intrstack_addr __intrstack_end __gxregs __end__; do
   grep -Fq -- "--defsym=$symbol" "$WIILOVE_DIR/Makefile" || fail "missing legacy linker definition: $symbol"
 done
@@ -88,8 +96,23 @@ done
 printf '\nBuilding pinned WiiLÖVE runtime...\n'
 make -C "$WIILOVE_DIR" WIILOVE_BUILD=debug WIILOVE_MODE=debug
 
+ELF="$WIILOVE_DIR/bin/wiilove.elf"
 DOL="$WIILOVE_DIR/bin/wiilove.dol"
+[[ -s "$ELF" ]] || fail "WiiLÖVE did not produce $ELF"
 [[ -s "$DOL" ]] || fail "WiiLÖVE did not produce $DOL"
+
+# Never package a DOL whose ELF entry point does not resolve to libogc-mod's
+# startup routine. This catches the old __app_start fallback that produced a
+# DOL but froze before the application could initialize.
+ENTRY_HEX="$(powerpc-eabi-readelf -h "$ELF" | sed -n 's/.*Entry point address: *//p')"
+START_HEX="$(powerpc-eabi-nm -n "$ELF" | awk '$3 == "_start" { print $1; exit }')"
+[[ -n "$ENTRY_HEX" ]] || fail "could not read the ELF entry point"
+[[ -n "$START_HEX" ]] || fail "libogc-mod CRT symbol _start is missing from the ELF"
+ENTRY_VALUE=$((ENTRY_HEX))
+START_VALUE=$((16#$START_HEX))
+(( ENTRY_VALUE == START_VALUE )) || fail "ELF entry point $ENTRY_HEX does not match libogc-mod CRT _start 0x$START_HEX"
+
+printf 'Verified Wii startup entry: _start at 0x%s\\n' "$START_HEX"
 
 APP_DIR="$ROOT/dist/wii/apps/Gen1Recomp"
 rm -rf "$APP_DIR"
