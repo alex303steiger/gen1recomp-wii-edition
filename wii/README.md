@@ -47,13 +47,14 @@ hardware test.
 
 ## Startup diagnostics
 
-The debug DOL writes a flushed checkpoint log to
-`sd:/apps/Gen1Recomp/startup.log`. It initializes FAT before LuaJIT, prepares
-the app working directory before constructing Lua, and records entry/exit
-markers around the WiiLÖVE audio, graphics, timer, system, Wiimote and event
-initializers. C++ exceptions are written to the same log rather than silently
-terminating the runtime. If the SD-card test still locks up, the last completed
-checkpoint identifies the stage to investigate next. The filesystem now falls
-back to the actual Homebrew Channel install directory
-`sd:/apps/Gen1Recomp` when a launcher omits a usable `argv[0]`; it no longer
-defaults to WiiLÖVE's unrelated `sd:/wiilove` development path.
+The debug DOL initializes a libogc on-screen console before attempting to mount
+the SD card. It displays a checkpoint at application entry, reports FAT mount
+failure visibly, and then displays progress through app-directory setup, LuaJIT
+startup and WiiLÖVE module initialization. It also writes flushed checkpoints
+to `sd:/apps/Gen1Recomp/startup.log` after FAT is mounted. This distinguishes
+a failure before `main()`, an SD mount failure, and a later runtime failure;
+an absent log alone cannot make that distinction. C++ exceptions are shown on
+screen and written to the log. The filesystem falls back to the actual Homebrew
+Channel install directory `sd:/apps/Gen1Recomp` when a launcher omits a usable
+`argv[0]`; it no longer defaults to WiiLÖVE's unrelated `sd:/wiilove`
+development path.
