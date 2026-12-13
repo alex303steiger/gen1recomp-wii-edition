@@ -5,6 +5,7 @@ on:
     branches: [wii-port/bringup]
   pull_request:
     branches: [wii-port/bringup]
+  workflow_dispatch:
 
 permissions:
   contents: read
