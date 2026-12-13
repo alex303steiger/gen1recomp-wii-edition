@@ -280,7 +280,9 @@ function Renderer:setUISize(w, h)
   end
   w, h = math.floor(w), math.floor(h)
   if self.directWii then
-    self.uiWidth, self.uiHeight = w, h
+    -- The direct Wii path has a fixed 160x144 viewport; wide desktop battle
+    -- canvases cannot be composed by GRRLIB's immediate-mode renderer.
+    self.uiWidth, self.uiHeight = self.WIDTH, self.HEIGHT
     return
   end
   if w == self.uiWidth and h == self.uiHeight and self.canvas then return end
