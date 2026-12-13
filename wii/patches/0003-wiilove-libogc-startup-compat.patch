@@ -1,7 +1,0 @@
-diff --git a/Makefile b/Makefile
---- a/Makefile
-+++ b/Makefile
-@@ -87,1 +87,2 @@
--			-lbte -logc -lm
-+			-lbte -logc -lm
-+			$(DEVKITPRO)/libogc/lib/wii/libogc.a
