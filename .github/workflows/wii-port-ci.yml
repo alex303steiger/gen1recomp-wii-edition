@@ -69,14 +69,23 @@ jobs:
         run: echo "$DEVKITPPC/bin" >> "$GITHUB_PATH"
       - name: Install pinned WiiLÖVE dependencies
         run: |
-          printf '\n[htv-dkp-libs]\nSigLevel = Optional TrustedOnly\nServer = https://raw.githubusercontent.com/HTV04/htv-dkp-libs/main/repo\n' >> /opt/devkitpro/pacman/etc/pacman.conf
-          dkp-pacman -Sy --noconfirm
-          dkp-pacman -S --needed --noconfirm \
-            libfat-mod-ogc libogc-mod ppc-freetype \
-            wii-audiogc wii-grrlib-mod wii-luajit \
+          # The official devkitPro package mirrors return HTTP 403 from hosted runners.
+          # Keep the image's preinstalled toolchain and synchronize only the archived
+          # HTV repository that supplies the pinned WiiLÖVE runtime libraries.
+          awk '/^\\[options\\]/{keep=1; print; next} /^\\[/{keep=0} keep{print}' \\
+            /opt/devkitpro/pacman/etc/pacman.conf > /tmp/htv-pacman.conf
+          cat >> /tmp/htv-pacman.conf <<'PACMAN'
+          [htv-dkp-libs]
+          SigLevel = Optional TrustedOnly
+          Server = https://raw.githubusercontent.com/HTV04/htv-dkp-libs/main/repo
+          PACMAN
+          dkp-pacman --config=/tmp/htv-pacman.conf -Sy --noconfirm
+          dkp-pacman --config=/tmp/htv-pacman.conf -S --needed --noconfirm \\
+            libfat-mod-ogc libogc-mod ppc-freetype \\
+            wii-audiogc wii-grrlib-mod wii-luajit \\
             ppc-bzip2 ppc-libjpeg-turbo ppc-libpng ppc-libpngu-mod ppc-zlib
           powerpc-eabi-gcc --version
-          dkp-pacman -Q libfat-mod-ogc libogc-mod ppc-freetype wii-audiogc wii-grrlib-mod wii-luajit
+          dkp-pacman --config=/tmp/htv-pacman.conf -Q libfat-mod-ogc libogc-mod ppc-freetype wii-audiogc wii-grrlib-mod wii-luajit
       - name: Build and validate Wii Homebrew Channel package
         run: |
           bash wii/build.sh
