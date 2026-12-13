@@ -224,11 +224,15 @@ jobs:
           truncate -s 512M "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mkfs.vfat -F 32 -n GEN1RECOMP "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mcopy -s -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" "$RUNNER_TEMP/sd-staging/apps" ::/
-          export DOL RUNNER_TEMP
+          DOLPHIN_BIN="$(command -v dolphin-emu)"
+          echo "Dolphin executable: $DOLPHIN_BIN"
+          readlink -f "$DOLPHIN_BIN"
+          file "$DOLPHIN_BIN"
+          export DOL RUNNER_TEMP DOLPHIN_BIN
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
           dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
-            setsid dolphin-emu \
+            "$DOLPHIN_BIN" \
               --user="$RUNNER_TEMP/dolphin-user" \
               --config=Core.WiiSDCard=true \
               --video_backend="Software Renderer" --exec="$DOL" \
@@ -267,10 +271,11 @@ jobs:
             xwininfo -root -tree 2>&1 | tail -80 || true
             echo "===== Dolphin log before capture ====="
             cat "$RUNNER_TEMP/dolphin.log" || true
-            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+            process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+            if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
               wait "$emulator_pid" || true
+              echo "Dolphin exited before the 35-second boot observation window (state: ${process_state:-missing})." >&2
               cat "$RUNNER_TEMP/dolphin.log"
-              echo "Dolphin exited before the 35-second boot observation window." >&2
               exit 1
             fi
             window_id="$(xdotool search --onlyvisible --class dolphin-emu | head -n1 || true)"
