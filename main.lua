@@ -20,6 +20,13 @@ end
 local WiiCompat = require("src.platform.WiiCompat")
 local IS_WII = WiiCompat.install()
 
+-- LÖVE 11.x returns an iterator from poll(); WiiLÖVE exposes poll itself
+-- as the iterator. Keep both custom event loops on one compatible path.
+local function eventPollIterator()
+  if IS_WII then return love.event.poll end
+  return love.event.poll()
+end
+
 local SwitchDiagnostics = require("src.debug.SwitchDiagnostics")
 
 -- Global emergency quit: holding Start + Select for 5 seconds forcefully terminates LOVE.
@@ -127,7 +134,7 @@ do
               if fallbackLoop then return fallbackLoop() end
               local drawn, result = pcall(function()
                 love.event.pump()
-                for e, a, b, c, d, touchMouse in love.event.poll() do
+                for e, a, b, c, d, touchMouse in eventPollIterator() do
                   if e == "quit" or (e == "keypressed" and a == "escape") then
                     return 1
                   elseif e == "gamepadpressed" and (b == "start" or b == "back") then
@@ -1902,7 +1909,7 @@ function love.run()
     -- process events
     if love.event then
       love.event.pump()
-      for name, a, b, c, d, e, f in love.event.poll() do
+      for name, a, b, c, d, e, f in eventPollIterator() do
         if name == "quit" then
           if not love.quit or not love.quit() then
             -- Android keeps the process and its task alive after LOVE's own
