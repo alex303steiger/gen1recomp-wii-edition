@@ -141,9 +141,9 @@ jobs:
           path = sys.argv[1]
           header = bytearray(0x100)
           struct.pack_into(">I", header, 0x00, 0x100)       # text section 0 file offset
-          struct.pack_into(">I", header, 0x48, 0x80003400)  # text section 0 load address
+          struct.pack_into(">I", header, 0x48, 0x80004000)  # text section 0 load address
           struct.pack_into(">I", header, 0x90, 4)          # one PPC branch instruction
-          struct.pack_into(">I", header, 0xE0, 0x80003400) # DOL entry point
+          struct.pack_into(">I", header, 0xE0, 0x80004000) # DOL entry point
           # 'b .' loops forever. A valid DOL loader must execute it without a CPU exception.
           open(path, "wb").write(header + struct.pack(">I", 0x48000000))
           PY
