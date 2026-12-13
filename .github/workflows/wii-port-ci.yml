@@ -115,10 +115,10 @@ jobs:
       - name: Install Dolphin and virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak xvfb imagemagick tesseract-ocr dosfstools mtools unzip
+          sudo apt-get install -y flatpak xvfb imagemagick tesseract-ocr dosfstools mtools unzip libxcb-cursor0
           sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           sudo flatpak install --system --noninteractive flathub org.DolphinEmu.dolphin-emu
-          flatpak run org.DolphinEmu.dolphin-emu --version
+          xvfb-run -a flatpak run org.DolphinEmu.dolphin-emu --version
       - name: Execute DOL in Dolphin and verify startup display
         shell: bash
         run: |
