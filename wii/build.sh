@@ -5,7 +5,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_ROOT="${BUILD_ROOT:-$ROOT/build/wii}"
 WIILOVE_DIR="$BUILD_ROOT/wiilove"
 WIILOVE_COMMIT="6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3"
-PATCHES=(\n  "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"\n  "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"\n)
+PATCHES=(
+  "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
+  "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"
+)
 
 fail() {
   printf 'Wii build setup error: %s\n' "$*" >&2
@@ -45,7 +48,9 @@ REPO_HELP
   fi
 fi
 
-for patch in "${PATCHES[@]}"; do\n  [[ -f "$patch" ]] || fail "missing runtime patch: $patch"\ndone
+for patch in "${PATCHES[@]}"; do
+  [[ -f "$patch" ]] || fail "missing runtime patch: $patch"
+done
 mkdir -p "$BUILD_ROOT"
 
 if [[ ! -d "$WIILOVE_DIR/.git" ]]; then
@@ -56,8 +61,10 @@ git -C "$WIILOVE_DIR" fetch --depth 1 origin "$WIILOVE_COMMIT"
 git -C "$WIILOVE_DIR" checkout --detach "$WIILOVE_COMMIT"
 git -C "$WIILOVE_DIR" reset --hard "$WIILOVE_COMMIT"
 git -C "$WIILOVE_DIR" clean -fdx
-git -C "$WIILOVE_DIR" apply --check "$PATCH" || fail "WiiLÖVE filesystem patch no longer applies cleanly"
-git -C "$WIILOVE_DIR" apply "$PATCH"
+for patch in "${PATCHES[@]}"; do
+  git -C "$WIILOVE_DIR" apply --check "$patch" || fail "runtime patch does not apply cleanly: $patch"
+  git -C "$WIILOVE_DIR" apply "$patch"
+done
 
 printf '\nBuilding pinned WiiLÖVE runtime...\n'
 make -C "$WIILOVE_DIR" WIILOVE_BUILD=debug WIILOVE_MODE=debug
