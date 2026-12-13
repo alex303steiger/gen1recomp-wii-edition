@@ -158,16 +158,23 @@ jobs:
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
           dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
-            setsid dolphin-emu \
+            dolphin-emu \
               --user="$RUNNER_TEMP/control-user" \
               --video_backend="Software Renderer" --exec="$CONTROL_DOL" \
               > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
             emulator_pid=$!
             sleep 5
+            process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+            if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
+              wait "$emulator_pid" || true
+              echo "Dolphin control process exited before executing the minimal DOL (state: ${process_state:-missing})." >&2
+              cat "$RUNNER_TEMP/control-dolphin.log"
+              exit 1
+            fi
             import -window root "$RUNNER_TEMP/control-dolphin-screen.png"
-            kill -TERM -- "-$emulator_pid" 2>/dev/null || true
+            kill -TERM "$emulator_pid" 2>/dev/null || true
             sleep 1
-            kill -KILL -- "-$emulator_pid" 2>/dev/null || true
+            kill -KILL "$emulator_pid" 2>/dev/null || true
             wait "$emulator_pid" 2>/dev/null || true
           '
           test -s "$RUNNER_TEMP/control-dolphin-screen.png"
@@ -239,22 +246,17 @@ jobs:
               > "$RUNNER_TEMP/dolphin.log" 2>&1 &
             emulator_pid=$!
             cleanup() {
-              # The Flatpak wrapper can leave the emulator child alive.
-              # Run it in its own process group and stop the whole group.
-              kill -INT -- "-$emulator_pid" 2>/dev/null || true
+              kill -INT "$emulator_pid" 2>/dev/null || true
               for _ in {1..10}; do
-                kill -0 -- "-$emulator_pid" 2>/dev/null || break
+                state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+                [ -z "$state" ] || [[ "$state" == Z* ]] && break
                 sleep 0.5
               done
-              if kill -0 -- "-$emulator_pid" 2>/dev/null; then
-                kill -TERM -- "-$emulator_pid" 2>/dev/null || true
-              fi
-              for _ in {1..10}; do
-                kill -0 -- "-$emulator_pid" 2>/dev/null || break
-                sleep 0.5
-              done
-              if kill -0 -- "-$emulator_pid" 2>/dev/null; then
-                kill -KILL -- "-$emulator_pid" 2>/dev/null || true
+              state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+              if [ -n "$state" ] && [[ "$state" != Z* ]]; then
+                kill -TERM "$emulator_pid" 2>/dev/null || true
+                sleep 1
+                kill -KILL "$emulator_pid" 2>/dev/null || true
               fi
               wait "$emulator_pid" 2>/dev/null || true
             }
