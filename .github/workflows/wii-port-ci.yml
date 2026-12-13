@@ -158,7 +158,7 @@ jobs:
           dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
             setsid dolphin-emu \
-              --user="$RUNNER_TEMP/control-user" \\
+              --user="$RUNNER_TEMP/control-user" \
               --video_backend="Software Renderer" --exec="$CONTROL_DOL" \
               > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
             emulator_pid=$!
@@ -228,7 +228,7 @@ jobs:
           dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
             setsid dolphin-emu \
-              --user="$RUNNER_TEMP/dolphin-user" \\
+              --user="$RUNNER_TEMP/dolphin-user" \
               --config=Core.WiiSDCard=true \
               --video_backend="Software Renderer" --exec="$DOL" \
               > "$RUNNER_TEMP/dolphin.log" 2>&1 &
