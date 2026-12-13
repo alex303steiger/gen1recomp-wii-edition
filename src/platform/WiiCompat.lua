@@ -15,8 +15,10 @@ function WiiCompat.applyGameViewport()
   if not installedOnWii or not wiiGraphics or not wiiOrigin then return end
   -- Native 640x480 output, integer 3x pixels, centred 160x144 playfield.
   wiiOrigin()
-  wiiGraphics.translate(80 / 3, 8)
+  -- GRRLIB composes transforms in call order (post-multiply): scale first,
+  -- then translate in game units so the physical offset is (80, 24).
   wiiGraphics.scale(3, 3)
+  wiiGraphics.translate(80 / 3, 8)
 end
 
 function WiiCompat.resetGraphicsTransform()
