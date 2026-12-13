@@ -1,0 +1,149 @@
+diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem.hpp
+index 0000000..0000000 100644
+--- a/src/wiilove/modules/filesystem.hpp
++++ b/src/wiilove/modules/filesystem.hpp
+@@ -33,11 +33,20 @@ void init(int argc, char **argv);
+ std::string getFilePath(const std::string &filename);
+ void getFileData(const char *filename, void *&data, int &size);
+ 
+ namespace module {
+ 
+ bool exists(const char *filename);
+ std::string read(const char *filename);
+ void write (const std::string &filename, const char *data);
++sol::object getInfo(const char *filename, sol::this_state s, sol::variadic_args);
++sol::table getDirectoryItems(const char *dirname, sol::this_state s);
++bool createDirectory(const char *dirname);
++bool remove(const char *filename);
++std::string getSaveDirectory();
++std::string getSource();
++std::string getSourceBaseDirectory();
++std::string getExecutablePath();
++bool isFused();
+ 
+ } // module
+ } // filesystem
+ } // love
+diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem.cpp
+index 0000000..0000000 100644
+--- a/src/wiilove/modules/filesystem.cpp
++++ b/src/wiilove/modules/filesystem.cpp
+@@ -22,6 +22,7 @@
+ // Libraries
+ #include <sol/sol.hpp>
+ #include <fat.h>
++#include <algorithm>
+ #include <string>
+ #include <filesystem>
+ #include <fstream>
+@@ -106,12 +107,91 @@ std::string read(const char *filename) {
+ 
+ 	return stream.str();
+ }
+ void write(const std::string &filename, const char *data) {
+-	std::ofstream out("save/" + filename); // TODO: Add error handling
++	std::filesystem::path path = std::filesystem::path("save") / filename;
++	std::error_code ec;
++	std::filesystem::create_directories(path.parent_path(), ec);
++	std::ofstream out(path, std::ios::binary); // TODO: Add error handling
+ 
+ 	out << data; // Write data to file
+ }
++
++// LÖVE-compatible filesystem helpers used by Gen1Recomp's ROM importer and
++// save/cache management. All mutable paths stay under save/; packaged files
++// are read from data/ by getFilePath().
++sol::object getInfo(const char *filename, sol::this_state s, sol::variadic_args) {
++	std::string path = getFilePath(filename);
++	std::error_code ec;
++	if (!std::filesystem::exists(path, ec) || ec) {
++		return sol::make_object(s, sol::lua_nil);
++	}
++
++	sol::table info = sol::state_view(s).create_table();
++	if (std::filesystem::is_directory(path, ec) && !ec) {
++		info["type"] = "directory";
++	} else {
++		info["type"] = "file";
++		ec.clear();
++		const auto size = std::filesystem::file_size(path, ec);
++		if (!ec) info["size"] = static_cast<lua_Integer>(size);
++	}
++	return info;
++}
++
++sol::table getDirectoryItems(const char *dirname, sol::this_state s) {
++	const std::string path = getFilePath(dirname ? dirname : "");
++	sol::table items = sol::state_view(s).create_table();
++	std::error_code ec;
++	if (!std::filesystem::is_directory(path, ec) || ec) return items;
++
++	std::vector<std::string> names;
++	for (std::filesystem::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
++		names.push_back(it->path().filename().string());
++	}
++	std::sort(names.begin(), names.end());
++	for (std::size_t i = 0; i < names.size(); ++i) items[i + 1] = names[i];
++	return items;
++}
++
++bool createDirectory(const char *dirname) {
++	if (!dirname || !*dirname) return true;
++	const auto path = std::filesystem::path("save") / dirname;
++	std::error_code ec;
++	if (std::filesystem::create_directories(path, ec)) return true;
++	return !ec && std::filesystem::is_directory(path, ec) && !ec;
++}
++
++bool remove(const char *filename) {
++	if (!filename || !*filename) return false;
++	const auto path = std::filesystem::path("save") / filename;
++	std::error_code ec;
++	if (!std::filesystem::exists(path, ec) || ec) return false;
++	return std::filesystem::remove_all(path, ec) > 0 && !ec;
++}
++
++std::string getSaveDirectory() {
++	return std::filesystem::absolute("save").string();
++}
++
++std::string getSource() {
++	return std::filesystem::absolute("data").string();
++}
++
++std::string getSourceBaseDirectory() {
++	return std::filesystem::current_path().string();
++}
++
++std::string getExecutablePath() {
++	return std::filesystem::absolute("boot.dol").string();
++}
++
++bool isFused() { return false; }
+ 
+ } // module
+ } // filesystem
+ } // love
+diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
+index 0000000..0000000 100644
+--- a/src/wiilove/love.cpp
++++ b/src/wiilove/love.cpp
+@@ -62,9 +62,18 @@ void init(lua_State *s, int argc, char **argv) {
+ 
+ 		"filesystem", lua.create_table_with(
+ 			"exists", love::filesystem::module::exists,
+ 			"read", love::filesystem::module::read,
+-			"write", love::filesystem::module::write
++			"write", love::filesystem::module::write,
++			"getInfo", love::filesystem::module::getInfo,
++			"getDirectoryItems", love::filesystem::module::getDirectoryItems,
++			"createDirectory", love::filesystem::module::createDirectory,
++			"remove", love::filesystem::module::remove,
++			"getSaveDirectory", love::filesystem::module::getSaveDirectory,
++			"getSource", love::filesystem::module::getSource,
++			"getSourceBaseDirectory", love::filesystem::module::getSourceBaseDirectory,
++			"getExecutablePath", love::filesystem::module::getExecutablePath,
++			"isFused", love::filesystem::module::isFused
+ 		),
+ 
+ 		"graphics", lua.create_table_with(
