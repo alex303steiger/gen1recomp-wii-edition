@@ -139,12 +139,16 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 --- a/src/wiilove/main.cpp
 +++ b/src/wiilove/main.cpp
-@@ -20,40 +20,80 @@
+@@ -20,40 +20,89 @@
  
  // Libraries
-+#include <fat.h>
++#include <ogc/video.h>
++#include <ogc/system.h>
++#include <console.h>
+ #include <fat.h>
  #include <sol/sol.hpp>
-+#include <exception>
++#include <cstdio>
+ #include <exception>
  #include <string>
  
  // Modules
@@ -154,54 +158,49 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
  // Data
  #include "boot_lua.h"
  
-+static std::string getStartupLogPath(int argc, char **argv) {
-+	const std::string fallback = "sd:/apps/Gen1Recomp/startup.log";
-+	if (argc <= 0 || argv == nullptr || argv[0] == nullptr || argv[0][0] == '\0') {
-+		return fallback;
-+	}
-+
-+	const std::string executablePath(argv[0]);
-+	const std::size_t separator = executablePath.find_last_of("/\\");
-+	if (separator == std::string::npos) return fallback;
-+	return executablePath.substr(0, separator + 1) + "startup.log";
++static void showStartupStatus(const char *message) {
++\tVIDEO_Init();
++\tGXRModeObj *mode = VIDEO_GetPreferredMode(NULL);
++\tvoid *framebuffer = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
++\t__console_init(framebuffer, 20, 20, mode->fbWidth, mode->xfbHeight, mode->fbWidth * 2);
++\tVIDEO_Configure(mode);
++\tVIDEO_SetNextFramebuffer(framebuffer);
++\tVIDEO_SetBlack(0);
++\tVIDEO_Flush();
++\tVIDEO_WaitVSync();
++\tstd::printf("Gen1Recomp Wii startup\\n\\n%s\\n", message);
++\tstd::fflush(stdout);
 +}
 +
- int main(int argc, char **argv) {
--	sol::state lua;
+ static std::string getStartupLogPath(int argc, char **argv) {
+ \tconst std::string fallback = "sd:/apps/Gen1Recomp/startup.log";
+ \tif (argc <= 0 || argv == nullptr || argv[0] == nullptr || argv[0][0] == '\0') {
+ \t\treturn fallback;
+ \t}
+ 
+ \tconst std::string executablePath(argv[0]);
+ \tconst std::size_t separator = executablePath.find_last_of("/\\");
+ \tif (separator == std::string::npos) return fallback;
+ \treturn executablePath.substr(0, separator + 1) + "startup.log";
+ }
+ 
++int main(int argc, char **argv) {
++	showStartupStatus("Application entry reached.\\nMounting SD card...");
 +	love::filesystem::setStartupLogPath(getStartupLogPath(argc, argv));
 +	if (!fatInitDefault()) {
-+		// FAT is not mounted, so an SD-card log cannot be written yet.
-+		return 1;
++		showStartupStatus("ERROR: fatInitDefault() failed.\\nCheck SD card format and FAT compatibility.\\nThe crash is not in Lua or graphics.");
++		for (;;) VIDEO_WaitVSync();
 +	}
 +	love::filesystem::logStartup("00: main entered; SD filesystem mounted");
- 
--	// Init Lua state with default libraries
--	lua.open_libraries(
--		sol::lib::base,
--		sol::lib::package,
--		sol::lib::string,
--		sol::lib::os,
--		sol::lib::math,
--		sol::lib::table,
--		sol::lib::debug,
--		sol::lib::bit32,
--		sol::lib::io,
--		sol::lib::ffi,
--		sol::lib::jit
--	);
++	showStartupStatus("SD card mounted.\\nPreparing application directory...");
++
 +	try {
-+		// Mount and enter the app directory before allocating the Lua runtime.
 +		love::filesystem::init(argc, argv);
 +		love::filesystem::logStartup("01: app filesystem initialized");
- 
--	// Init WiiLÖVE API
--	love::init(lua, argc, argv);
++		showStartupStatus("SD and app directory ready.\\nStarting LuaJIT...");
++
 +		sol::state lua;
 +		love::filesystem::logStartup("02: Lua state constructed");
- 
--	// Start!
--	lua.script(std::string(boot_lua, boot_lua + boot_lua_size), "WiiLÖVE Boot", sol::load_mode::text);
-+		// Init Lua state with default libraries
 +		lua.open_libraries(
 +			sol::lib::base,
 +			sol::lib::package,
@@ -216,28 +215,25 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +			sol::lib::jit
 +		);
 +		love::filesystem::logStartup("03: Lua standard libraries opened");
- 
--	// Quit
--	love::quit();
-+		// Init WiiLÖVE API
++		showStartupStatus("LuaJIT initialized.\\nStarting WiiLÖVE modules...");
++
 +		love::init(lua, argc, argv);
 +		love::filesystem::logStartup("04: WiiLÖVE API initialization returned");
++		showStartupStatus("WiiLÖVE modules initialized.\\nRunning embedded boot script...");
 +
-+		// Start!
-+		love::filesystem::logStartup("05: embedded boot script starting");
 +		lua.script(std::string(boot_lua, boot_lua + boot_lua_size), "WiiLÖVE Boot", sol::load_mode::text);
-+		love::filesystem::logStartup("06: embedded boot script returned");
-+
-+		// Quit
++		love::filesystem::logStartup("05: embedded boot script returned");
 +		love::quit();
-+		love::filesystem::logStartup("07: WiiLÖVE shutdown complete");
++		love::filesystem::logStartup("06: WiiLÖVE shutdown complete");
 +	} catch (const std::exception &error) {
 +		love::filesystem::logStartup(std::string("FATAL: C++ exception: ") + error.what());
-+		std::exit(1);
++		showStartupStatus(error.what());
++		for (;;) VIDEO_WaitVSync();
 +	} catch (...) {
 +		love::filesystem::logStartup("FATAL: unknown C++ exception");
-+		std::exit(1);
++		showStartupStatus("Unknown C++ exception.");
++		for (;;) VIDEO_WaitVSync();
 +	}
- 
- 	std::exit(0);
- }
++	std::exit(0);
++}
++
