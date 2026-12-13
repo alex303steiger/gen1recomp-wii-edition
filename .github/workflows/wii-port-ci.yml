@@ -132,6 +132,9 @@ jobs:
           [Analytics]
           Enabled = False
           PermissionAsked = True
+
+          [Core]
+          CPUCore = 1
           DOLPHININI
           export ELF RUNNER_TEMP
           xvfb-run -a bash -c '
@@ -164,6 +167,9 @@ jobs:
           [Analytics]
           Enabled = False
           PermissionAsked = True
+
+          [Core]
+          CPUCore = 1
           DOLPHININI
           unzip -q "$GITHUB_WORKSPACE/dist/gen1recomp-wii-homebrew-dev.zip" -d "$RUNNER_TEMP/sd-staging"
           truncate -s 512M "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
