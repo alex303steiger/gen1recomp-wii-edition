@@ -203,7 +203,13 @@ jobs:
             set -euo pipefail
             dolphin-emu --batch --user="$RUNNER_TEMP/control-user" --video_backend="Software Renderer" --exec="$CONTROL_DOL" > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
             pid=$!
-            trap "kill -INT $pid 2>/dev/null || true; wait $pid 2>/dev/null || true" EXIT
+            cleanup() {
+              kill -TERM "$pid" 2>/dev/null || true
+              sleep 1
+              kill -KILL "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
+            }
+            trap cleanup EXIT
             sleep 5
             state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d " " || true)"
             if [ -z "$state" ] || [[ "$state" == Z* ]]; then
