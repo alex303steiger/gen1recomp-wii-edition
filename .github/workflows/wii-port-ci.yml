@@ -83,7 +83,7 @@ jobs:
           Server = https://raw.githubusercontent.com/HTV04/htv-dkp-libs/main/repo
           PACMAN
           dkp-pacman --config=/tmp/htv-pacman.conf -Sy --noconfirm
-          dkp-pacman --config=/tmp/htv-pacman.conf -S --needed --noconfirm libfat-mod-ogc libogc-mod wii-audiogc wii-grrlib-mod wii-luajit
+          dkp-pacman --config=/tmp/htv-pacman.conf -S --needed --noconfirm ppc-freetype libfat-mod-ogc libogc-mod wii-audiogc wii-grrlib-mod wii-luajit
           powerpc-eabi-gcc --version
           dkp-pacman --config=/tmp/htv-pacman.conf -Q libfat-mod-ogc libogc-mod ppc-freetype wii-audiogc wii-grrlib-mod wii-luajit
       - name: Build and validate Wii Homebrew Channel package
@@ -99,3 +99,65 @@ jobs:
           path: |
             dist/wii/apps/Gen1Recomp/boot.dol
             dist/gen1recomp-wii-homebrew-dev.zip
+
+  dolphin-boot-smoke:
+    name: Boot the built Wii DOL in Dolphin
+    needs: wii-cross-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact cross-built DOL
+        uses: actions/download-artifact@v4
+        with:
+          name: gen1recomp-wii-cross-build
+          path: dist
+      - name: Install Dolphin and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak xvfb imagemagick tesseract-ocr
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install --system --noninteractive flathub org.DolphinEmu.dolphin-emu
+          flatpak run org.DolphinEmu.dolphin-emu --version
+      - name: Execute DOL in Dolphin and verify startup display
+        shell: bash
+        run: |
+          set -euo pipefail
+          DOL="$GITHUB_WORKSPACE/dist/wii/apps/Gen1Recomp/boot.dol"
+          test -s "$DOL"
+          mkdir -p "$RUNNER_TEMP/dolphin-user"
+          export DOL RUNNER_TEMP
+          xvfb-run -a bash -c '
+            set -euo pipefail
+            flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
+              --user="$RUNNER_TEMP/dolphin-user" --batch \
+              --video_backend="Software Renderer" --exec="$DOL" \
+              > "$RUNNER_TEMP/dolphin.log" 2>&1 &
+            emulator_pid=$!
+            cleanup() {
+              kill -INT "$emulator_pid" 2>/dev/null || true
+              wait "$emulator_pid" 2>/dev/null || true
+            }
+            trap cleanup EXIT
+            sleep 35
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              wait "$emulator_pid" || true
+              cat "$RUNNER_TEMP/dolphin.log"
+              echo "Dolphin exited before the 35-second boot observation window." >&2
+              exit 1
+            fi
+            import -window root "$RUNNER_TEMP/dolphin-screen.png"
+          '
+          cat "$RUNNER_TEMP/dolphin.log"
+          test -s "$RUNNER_TEMP/dolphin-screen.png"
+          tesseract "$RUNNER_TEMP/dolphin-screen.png" "$RUNNER_TEMP/dolphin-screen" 2>/dev/null
+          cat "$RUNNER_TEMP/dolphin-screen.txt"
+          grep -Eiq "Gen1Recomp Wii startup|Gen1Recomp" "$RUNNER_TEMP/dolphin-screen.txt"
+      - name: Upload Dolphin boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gen1recomp-dolphin-boot-evidence
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/dolphin.log
+            ${{ runner.temp }}/dolphin-screen.png
+            ${{ runner.temp }}/dolphin-screen.txt
