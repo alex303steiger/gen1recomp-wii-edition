@@ -131,6 +131,8 @@ jobs:
           chmod 700 "$RUNNER_TEMP/xdg-runtime"
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
           timeout 30s dbus-run-session -- xvfb-run -a dolphin-emu --version
+          echo "===== Dolphin command-line options ====="
+          timeout 30s dbus-run-session -- xvfb-run -a dolphin-emu --help 2>&1 | head -100 || true
       - name: Validate linked ELF metadata
         shell: bash
         run: |
@@ -171,6 +173,13 @@ jobs:
           if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
             wait "$emulator_pid" || true
             echo "Dolphin control process exited before the minimal DOL ran (state: ${process_state:-missing})." >&2
+            cat "$RUNNER_TEMP/control-dolphin.log"
+            exit 1
+          fi
+          echo "===== Minimal DOL X11 windows ====="
+          xwininfo -root -tree 2>&1 | tee "$RUNNER_TEMP/control-x11-tree.txt"
+          if ! grep -Eiq "Dolphin|dolphin" "$RUNNER_TEMP/control-x11-tree.txt"; then
+            echo "Dolphin process survived but created no GUI window; minimal DOL execution is unverified." >&2
             cat "$RUNNER_TEMP/control-dolphin.log"
             exit 1
           fi
@@ -281,17 +290,22 @@ jobs:
             cat "$RUNNER_TEMP/dolphin.log"
             exit 1
           fi
+          echo "===== Full X11 window tree ====="
+          xwininfo -root -tree 2>&1 | tee "$RUNNER_TEMP/dolphin-x11-tree.txt"
           window_id="$(xdotool search --onlyvisible --class dolphin-emu | head -n1 || true)"
-          if [ -n "$window_id" ]; then
-            echo "Capturing Dolphin window $window_id"
-            xdotool windowmap "$window_id" || true
-            xdotool windowactivate --sync "$window_id" || true
-            sleep 2
-            import -window "$window_id" "$RUNNER_TEMP/dolphin-screen.png"
-          else
-            echo "Dolphin GUI window not found; capturing X11 root for diagnostics."
-            import -window root "$RUNNER_TEMP/dolphin-screen.png"
+          if [ -z "$window_id" ]; then
+            window_id="$(xdotool search --onlyvisible --name "Dolphin" | head -n1 || true)"
           fi
+          if [ -z "$window_id" ]; then
+            echo "Dolphin process survived but no emulator window was created; this is not a successful boot." >&2
+            cat "$RUNNER_TEMP/dolphin.log"
+            exit 1
+          fi
+          echo "Capturing Dolphin window $window_id"
+          xdotool windowmap "$window_id" || true
+          xdotool windowactivate --sync "$window_id" || true
+          sleep 2
+          import -window "$window_id" "$RUNNER_TEMP/dolphin-screen.png"
           DOLPHIN
           export DOL RUNNER_TEMP DOLPHIN_BIN XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
           timeout 70s dbus-run-session -- xvfb-run -a bash "$RUNNER_TEMP/run-dolphin.sh"
