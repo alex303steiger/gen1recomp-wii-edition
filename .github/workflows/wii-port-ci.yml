@@ -18,5 +18,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y luajit
+      - name: Check Wii entrypoint Lua syntax
+        run: |
+          luajit -b main.lua /tmp/gen1recomp-main.luac
+          luajit -b conf.lua /tmp/gen1recomp-conf.luac
       - name: Wii platform and controller tests
         run: luajit tests/engine/platform_wii_test.lua
