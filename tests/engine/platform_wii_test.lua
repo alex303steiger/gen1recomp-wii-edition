@@ -6,15 +6,33 @@ local T = require("tests.harness")
 local eq = T.eq
 local savedLove = _G.love
 
+local lastColor, lastBackground, lastClear
 _G.love = {
   system = { getConsole = function() return "Wii" end },
-  graphics = { newTexture = function(path) return "texture:" .. path end },
+  graphics = {
+    newTexture = function(path) return "texture:" .. path end,
+    setColor = function(...) lastColor = {...} end,
+    setBackgroundColor = function(...) lastBackground = {...} end,
+    clear = function(...) lastClear = {...} end,
+  },
 }
 package.loaded["src.platform.WiiCompat"] = nil
 local WiiCompat = require("src.platform.WiiCompat")
 eq(WiiCompat.install(), true, "WiiLÖVE detected")
 eq(love.system.getOS(), "Wii", "LÖVE OS compatibility name")
 eq(love.graphics.newImage("icon.png"), "texture:icon.png", "image alias")
+love.graphics.setColor(1, 0.5, 0, 1)
+eq(lastColor[1], 255, "normalized red channel")
+eq(lastColor[2], 128, "normalized green channel")
+eq(lastColor[3], 0, "normalized blue channel")
+eq(lastColor[4], 255, "normalized alpha channel")
+love.graphics.setBackgroundColor(0.25, 0.5, 0.75, 1)
+eq(lastBackground[1], 64, "background color conversion")
+love.graphics.clear(0, 0, 0, 1)
+eq(lastClear[4], 255, "clear alpha conversion")
+love.graphics.setColor(255, 128, 0, 255)
+eq(lastColor[1], 255, "byte-valued colors preserved")
+eq(lastColor[2], 128, "byte-valued color channels preserved")
 local quitRequested = false
 love.event = { quit = function() quitRequested = true end }
 love.homepressed()
