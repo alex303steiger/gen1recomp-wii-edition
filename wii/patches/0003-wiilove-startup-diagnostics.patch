@@ -224,7 +224,7 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +	return executablePath.substr(0, separator + 1) + "startup.log";
 +}
 +
-+int main(int argc, char **argv) { asm volatile("b 1f\n\t.long 0x7c13fba6\n1:" ::: "memory");
++int main(int argc, char **argv) {
 +	showStartupStatus("Application entry reached.\nMounting SD card...");
 +	love::filesystem::setStartupLogPath(getStartupLogPath(argc, argv));
 +	if (!fatInitDefault()) {
