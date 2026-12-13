@@ -4,9 +4,23 @@
 
 local WiiCompat = {}
 local installedOnWii = false
+local wiiGraphics = nil
+local wiiOrigin = nil
 
 function WiiCompat.isWii()
   return installedOnWii
+end
+
+function WiiCompat.applyGameViewport()
+  if not installedOnWii or not wiiGraphics or not wiiOrigin then return end
+  -- Native 640x480 output, integer 3x pixels, centred 160x144 playfield.
+  wiiOrigin()
+  wiiGraphics.translate(80 / 3, 8)
+  wiiGraphics.scale(3, 3)
+end
+
+function WiiCompat.resetGraphicsTransform()
+  if installedOnWii and wiiOrigin then wiiOrigin() end
 end
 
 function WiiCompat.install()
@@ -71,16 +85,8 @@ function WiiCompat.install()
   -- Renderer.lua's Wii path draws directly to the EFB and never composites
   -- canvases, so this transform is the actual display scale, not a fake
   -- canvas implementation.
-  if graphics and type(graphics.origin) == "function"
-      and type(graphics.translate) == "function"
-      and type(graphics.scale) == "function" then
-    local originalOrigin = graphics.origin
-    graphics.origin = function(...)
-      originalOrigin(...)
-      graphics.translate(80 / 3, 8)
-      graphics.scale(3, 3)
-    end
-  end
+  wiiGraphics = graphics
+  wiiOrigin = graphics and graphics.origin or nil
 
   -- WiiLÖVE sends HOME as a separate event. Queue the ordinary quit event
   -- so the application's love.quit callback can perform its cleanup.
