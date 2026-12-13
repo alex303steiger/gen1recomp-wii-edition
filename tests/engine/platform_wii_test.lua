@@ -7,10 +7,15 @@ local eq = T.eq
 local savedLove = _G.love
 
 local lastColor, lastBackground, lastClear
+local transformCalls = {}
 _G.love = {
   system = { getConsole = function() return "Wii" end },
   graphics = {
     newTexture = function(path) return "texture:" .. path end,
+    origin = function() transformCalls[#transformCalls + 1] = "origin" end,
+    translate = function(x, y) transformCalls[#transformCalls + 1] = {"translate", x, y} end,
+    scale = function(x, y) transformCalls[#transformCalls + 1] = {"scale", x, y} end,
+    setCanvas = function() error("Wii direct renderer must not switch canvases") end,
     setColor = function(...) lastColor = {...} end,
     setBackgroundColor = function(...) lastBackground = {...} end,
     clear = function(...) lastClear = {...} end,
@@ -19,7 +24,15 @@ _G.love = {
 package.loaded["src.platform.WiiCompat"] = nil
 local WiiCompat = require("src.platform.WiiCompat")
 eq(WiiCompat.install(), true, "WiiLÖVE detected")
+eq(WiiCompat.isWii(), true, "Wii runtime state exposed")
 eq(love.system.getOS(), "Wii", "LÖVE OS compatibility name")
+love.graphics.origin()
+eq(transformCalls[1], "origin", "direct renderer resets GRRLIB transform")
+eq(transformCalls[2][1], "translate", "direct renderer centres game viewport")
+eq(transformCalls[2][2], 80 / 3, "direct renderer horizontal letterbox")
+eq(transformCalls[2][3], 8, "direct renderer vertical letterbox")
+eq(transformCalls[3][1], "scale", "direct renderer applies integer scale")
+eq(transformCalls[3][2], 3, "direct renderer uses crisp 3x scale")
 eq(love.graphics.newImage("icon.png"), "texture:icon.png", "image alias")
 love.graphics.setDefaultFilter("nearest", "nearest")
 local linearOk = pcall(love.graphics.setDefaultFilter, "linear", "linear")
@@ -36,6 +49,54 @@ eq(lastClear[4], 255, "clear alpha conversion")
 love.graphics.setColor(255, 128, 0, 255)
 eq(lastColor[1], 255, "byte-valued colors preserved")
 eq(lastColor[2], 128, "byte-valued color channels preserved")
+
+-- The Gen1 direct-render path must initialize without allocating a Canvas,
+-- draw each pass to GRRLIB's EFB, and never invoke missing canvas APIs.
+local passCalls = {}
+package.loaded["src.render.Zoom"] = { offset = 0 }
+package.loaded["src.render.Tilt"] = { active = function() return false end }
+package.loaded["src.render.PaletteFX"] = {
+  clearTrueColor = function() end,
+  clearSpriteRedraws = function() end,
+  setShadeMap = function() end,
+  setFadeObp = function() end,
+  setPass = function(value) passCalls[#passCalls + 1] = value end,
+}
+package.loaded["src.render.Pipelines"] = {}
+package.loaded["src.render.PixelCanvas"] = {
+  new = function() error("Wii direct renderer must not allocate PixelCanvas") end,
+}
+package.loaded["src.mods.Runtime"] = {}
+package.loaded["src.render.GameViewport"] = {
+  setTarget = function() error("Wii direct renderer must not set a Canvas target") end,
+}
+package.loaded["src.core.FaithfulRes"] = {}
+package.loaded["src.core.ScreenPosition"] = {}
+package.loaded["src.render.Playfield"] = {}
+package.loaded["src.render.Renderer"] = nil
+local Renderer = require("src.render.Renderer")
+Renderer:init()
+eq(Renderer.directWii, true, "Wii renderer selects direct GRRLIB path")
+eq(Renderer.canvas, nil, "Wii renderer allocates no UI canvas")
+Renderer:beginFrame(false)
+eq(lastClear[1], 0, "Wii direct frame clears the physical display")
+Renderer:beginWorldPass()
+Renderer:endWorldPass()
+local viewport = Renderer:endFrame()
+eq(viewport.scale, 3, "Wii direct frame reports 3x output scale")
+eq(viewport.gameX, 80, "Wii direct frame is horizontally centred")
+eq(viewport.gameY, 24, "Wii direct frame is vertically centred")
+package.loaded["src.render.Renderer"] = nil
+package.loaded["src.render.Zoom"] = nil
+package.loaded["src.render.Tilt"] = nil
+package.loaded["src.render.PaletteFX"] = nil
+package.loaded["src.render.Pipelines"] = nil
+package.loaded["src.render.PixelCanvas"] = nil
+package.loaded["src.mods.Runtime"] = nil
+package.loaded["src.render.GameViewport"] = nil
+package.loaded["src.core.FaithfulRes"] = nil
+package.loaded["src.core.ScreenPosition"] = nil
+package.loaded["src.render.Playfield"] = nil
 local quitRequested = false
 love.event = { quit = function() quitRequested = true end }
 love.homepressed()
