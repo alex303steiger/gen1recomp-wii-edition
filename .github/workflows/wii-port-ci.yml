@@ -141,6 +141,20 @@ jobs:
             emulator_pid=$!
             cleanup() {
               kill -INT "$emulator_pid" 2>/dev/null || true
+              for _ in {1..10}; do
+                kill -0 "$emulator_pid" 2>/dev/null || break
+                sleep 0.5
+              done
+              if kill -0 "$emulator_pid" 2>/dev/null; then
+                kill -TERM "$emulator_pid" 2>/dev/null || true
+              fi
+              for _ in {1..10}; do
+                kill -0 "$emulator_pid" 2>/dev/null || break
+                sleep 0.5
+              done
+              if kill -0 "$emulator_pid" 2>/dev/null; then
+                kill -KILL "$emulator_pid" 2>/dev/null || true
+              fi
               wait "$emulator_pid" 2>/dev/null || true
             }
             trap cleanup EXIT
