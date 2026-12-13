@@ -19,7 +19,7 @@ jobs:
           git clone https://github.com/HTV04/wiilove.git /tmp/wiilove
           git -C /tmp/wiilove fetch --depth 1 origin 6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3
           git -C /tmp/wiilove checkout --detach 6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3
-          for patch in "$GITHUB_WORKSPACE"/wii/patches/000[12]-*.patch; do
+          for patch in "$GITHUB_WORKSPACE"/wii/patches/000[123]-*.patch; do
             git -C /tmp/wiilove apply --check "$patch"
             git -C /tmp/wiilove apply "$patch"
           done
@@ -38,6 +38,10 @@ jobs:
             grep -Fq -- "--defsym=$symbol" /tmp/wiilove/Makefile
           done
           ! grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' /tmp/wiilove/Makefile
+          grep -Fq 'fatInitDefault()' /tmp/wiilove/src/wiilove/main.cpp
+          grep -Fq 'sd:/apps/Gen1Recomp' /tmp/wiilove/src/wiilove/main.cpp
+          grep -Fq 'module: graphics init begin' /tmp/wiilove/src/wiilove/love.cpp
+          ! grep -Fq 'fatInitDefault()' /tmp/wiilove/src/wiilove/modules/filesystem.cpp
       - name: Install LuaJIT
         run: |
           sudo apt-get update
