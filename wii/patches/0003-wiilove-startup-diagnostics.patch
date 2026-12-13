@@ -202,7 +202,7 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +		VIDEO_Init();
 +		GXRModeObj *mode = VIDEO_GetPreferredMode(NULL);
 +		void *framebuffer = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
-+		__console_init(framebuffer, 20, 20, mode->fbWidth, mode->xfbHeight, mode->fbWidth * 2);
++		console_init(framebuffer, 20, 20, mode->fbWidth, mode->xfbHeight, mode->fbWidth * 2);
 +		VIDEO_Configure(mode);
 +		VIDEO_SetNextFramebuffer(framebuffer);
 +		VIDEO_SetBlack(0);
