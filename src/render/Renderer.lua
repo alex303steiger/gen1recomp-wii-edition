@@ -17,6 +17,7 @@ local GameViewport = require("src.render.GameViewport")
 local FaithfulRes = require("src.core.FaithfulRes")
 local ScreenPosition = require("src.core.ScreenPosition")
 local Playfield = require("src.render.Playfield")
+local WiiCompat = require("src.platform.WiiCompat")
 
 local Renderer = {}
 
@@ -133,6 +134,17 @@ end
 Renderer.release = Renderer.releaseCanvases
 
 function Renderer:init()
+  self.directWii = WiiCompat.isWii()
+  if self.directWii then
+    -- WiiLÖVE's GRRLIB backend draws directly into the EFB. Keep game-space
+    -- dimensions and render passes, but do not allocate LÖVE canvases.
+    self:releaseCanvases()
+    self.uiWidth, self.uiHeight = self.WIDTH, self.HEIGHT
+    self.battleHUDCanvas, self.worldCanvas, self.uprightCanvas = nil, nil, nil
+    self.worldActive, self.uprightActive, self.uprightOccluded = false, false, false
+    self.worldOverride, self.surroundState, self.paperShade = nil, nil, nil
+    return
+  end
   -- 160x144 real pixels, never DPI-scaled: see src/render/PixelCanvas.lua
   -- (#208).  Every canvas below is sized in framebuffer pixels for the same
   -- reason -- worldViewSize() already works in drawable pixels.
@@ -267,6 +279,10 @@ function Renderer:setUISize(w, h)
     w, h = self.WIDTH, self.HEIGHT
   end
   w, h = math.floor(w), math.floor(h)
+  if self.directWii then
+    self.uiWidth, self.uiHeight = w, h
+    return
+  end
   if w == self.uiWidth and h == self.uiHeight and self.canvas then return end
   if self.canvas and self.canvas.release then self.canvas:release() end
   if self.battleHUDCanvas and self.battleHUDCanvas.release then
@@ -281,6 +297,7 @@ end
 -- battle scene remains in `canvas`; endFrame places registered HUD regions
 -- afterward in physical-window space.
 function Renderer:beginBattleHUDPass()
+  if self.directWii then return nil end
   local w, h = self:uiSize()
   if not self.battleHUDCanvas
      or self.battleHUDCanvas:getWidth() ~= w
@@ -298,6 +315,7 @@ function Renderer:beginBattleHUDPass()
 end
 
 function Renderer:endBattleHUDPass(previous)
+  if self.directWii then return end
   love.graphics.setCanvas(previous or self.canvas)
 end
 
@@ -395,6 +413,14 @@ function Renderer:beginFrame(transparent)
   PaletteFX.setShadeMap(nil)
   PaletteFX.setFadeObp(nil)
   PaletteFX.setPass("ui")
+  if self.directWii then
+    -- The complete Gen1 frame is drawn straight to GRRLIB's EFB. The origin
+    -- wrapper applies the centred 3x integer scale for the 160x144 viewport.
+    love.graphics.origin()
+    love.graphics.clear(0, 0, 0, 255)
+    love.graphics.setColor(255, 255, 255, 255)
+    return
+  end
   love.graphics.setCanvas(self.canvas)
   if transparent then
     love.graphics.clear(0, 0, 0, 0)
@@ -511,6 +537,11 @@ function Renderer:drawBattleWipe(wipe, ww, wh, ox, oy, vpw, vph, Sx, Sy, wx, wy)
 end
 
 function Renderer:beginWorldPass()
+  if self.directWii then
+    self.worldActive = true
+    PaletteFX.setPass("world")
+    return
+  end
   local vw, vh = self:worldViewSize()
   if not self.worldCanvas or self.worldCanvas:getWidth() ~= vw
      or self.worldCanvas:getHeight() ~= vh then
@@ -528,6 +559,7 @@ end
 
 function Renderer:endWorldPass()
   PaletteFX.setPass("ui")
+  if self.directWii then return end
   love.graphics.setCanvas(self.canvas)
 end
 
@@ -549,6 +581,11 @@ end
 -- the world canvas but kept separate so the ground can be projected as a
 -- plane while these stay upright.  Only entered while Tilt.active().
 function Renderer:beginUprightPass()
+  if self.directWii then
+    self.uprightActive = true
+    PaletteFX.setPass(nil)
+    return
+  end
   local vw, vh = self:worldViewSize()
   local M = self.UPRIGHT_MARGIN
   local cw, ch = vw + 2 * M, vh + 2 * M
@@ -572,6 +609,7 @@ end
 -- calls endWorldPass)
 function Renderer:endUprightPass()
   PaletteFX.setPass("world")
+  if self.directWii then return end
   love.graphics.pop()
   love.graphics.setCanvas(self.worldCanvas)
 end
@@ -1012,6 +1050,19 @@ function Renderer:playfieldRect()
 end
 
 function Renderer:endFrame(zones, worldZones, frameOpts)
+  if self.directWii then
+    -- All visible pixels were drawn directly by the active GRRLIB pass.
+    -- Post-processing, SGB canvas remapping and compositor hooks are desktop
+    -- features; Gen1's native palette/assets remain usable without them.
+    self.worldActive, self.uprightActive = false, false
+    self.worldOverride = nil
+    PaletteFX.setPass(nil)
+    love.graphics.setColor(255, 255, 255, 255)
+    return {
+      width = 640, height = 480, gameX = 80, gameY = 24,
+      gameWidth = 480, gameHeight = 432, scale = 3, dpiX = 1, dpiY = 1,
+    }
+  end
   local generation = frameOpts and frameOpts.generation or 1
   GameViewport.setTarget()
   local R = self:frameRects()
