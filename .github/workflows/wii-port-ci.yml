@@ -14,6 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify WiiLÖVE filesystem patch applies
+        run: |
+          git clone --depth 1 https://github.com/HTV04/wiilove.git /tmp/wiilove
+          git -C /tmp/wiilove apply --check "$GITHUB_WORKSPACE/wii/patches/0001-wiilove-filesystem-api.patch"
       - name: Install LuaJIT
         run: |
           sudo apt-get update
