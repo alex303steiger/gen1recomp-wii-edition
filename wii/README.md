@@ -44,3 +44,16 @@ It deliberately does not append the stock `libogc.a`, because that archive
 contributes a second CRT and newlib syscall implementation which conflict with
 `libogc-mod`. Source checks do not claim a native PowerPC compile or Wii
 hardware test.
+
+## Startup diagnostics
+
+The debug DOL writes a flushed checkpoint log to
+`sd:/apps/Gen1Recomp/startup.log`. It initializes FAT before LuaJIT, prepares
+the app working directory before constructing Lua, and records entry/exit
+markers around the WiiLÖVE audio, graphics, timer, system, Wiimote and event
+initializers. C++ exceptions are written to the same log rather than silently
+terminating the runtime. If the SD-card test still locks up, the last completed
+checkpoint identifies the stage to investigate next. The filesystem now falls
+back to the actual Homebrew Channel install directory
+`sd:/apps/Gen1Recomp` when a launcher omits a usable `argv[0]`; it no longer
+defaults to WiiLÖVE's unrelated `sd:/wiilove` development path.
