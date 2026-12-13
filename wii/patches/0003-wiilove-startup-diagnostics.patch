@@ -1,7 +1,7 @@
 diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem.hpp
 --- a/src/wiilove/modules/filesystem.hpp
 +++ b/src/wiilove/modules/filesystem.hpp
-@@ -30,6 +30,8 @@ namespace love {
+@@ -30,5 +30,7 @@ namespace love {
  namespace filesystem {
  
 +void setStartupLogPath(const std::string &path);
@@ -12,7 +12,7 @@ diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem
 diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem.cpp
 --- a/src/wiilove/modules/filesystem.cpp
 +++ b/src/wiilove/modules/filesystem.cpp
-@@ -31,15 +31,38 @@
+@@ -31,40 +31,59 @@
  namespace love {
  namespace filesystem {
  
@@ -90,14 +90,14 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
 diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 --- a/src/wiilove/love.cpp
 +++ b/src/wiilove/love.cpp
-@@ -42,6 +42,7 @@ namespace love {
+@@ -42,5 +42,6 @@ namespace love {
  
  void init(lua_State *s, int argc, char **argv) {
 +	love::filesystem::logStartup("love: API initialization entered");
  	sol::usertype<love::audio::Source> SourceType;
  
  	sol::usertype<love::graphics::Font> FontType;
-@@ -53,14 +54,25 @@ void init(lua_State *s, int argc, char **argv) {
+@@ -53,18 +54,30 @@ void init(lua_State *s, int argc, char **argv) {
  	sol::state_view lua(s);
  
  	// Init modules if necessary
@@ -130,7 +130,7 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
  
  	// Create love module
  	lua["love"] = lua.create_table_with(
-@@ -215,6 +227,7 @@ void init(lua_State *s, int argc, char **argv) {
+@@ -215,4 +227,5 @@ void init(lua_State *s, int argc, char **argv) {
  
  	// Lua-based API
  	lua.require_script("love", std::string(love_lua, love_lua + love_lua_size), false, "WiiLÖVE Lua API", sol::load_mode::text);
@@ -139,7 +139,7 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 --- a/src/wiilove/main.cpp
 +++ b/src/wiilove/main.cpp
-@@ -20,26 +20,66 @@
+@@ -20,40 +20,80 @@
  
  // Libraries
 +#include <fat.h>
