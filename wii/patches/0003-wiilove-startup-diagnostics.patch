@@ -182,7 +182,7 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +// Libraries
 +#include <ogc/video.h>
 +#include <ogc/system.h>
-+#include <console.h>
++#include <ogc/console.h>
 +#include <fat.h>
 +#include <sol/sol.hpp>
 +#include <cstdio>
