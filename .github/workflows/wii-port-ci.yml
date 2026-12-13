@@ -231,7 +231,7 @@ jobs:
               > "$RUNNER_TEMP/dolphin.log" 2>&1 &
             emulator_pid=$!
             cleanup() {
-              # Dolphin's Flatpak wrapper can leave the emulator child alive.
+              # The Flatpak wrapper can leave the emulator child alive.
               # Run it in its own process group and stop the whole group.
               kill -INT -- "-$emulator_pid" 2>/dev/null || true
               for _ in {1..10}; do
