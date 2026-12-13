@@ -1,8 +1,7 @@
 diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem.hpp
-index 0000000..0000000 100644
 --- a/src/wiilove/modules/filesystem.hpp
 +++ b/src/wiilove/modules/filesystem.hpp
-@@ -33,11 +33,20 @@ void init(int argc, char **argv);
+@@ -33,11 +33,21 @@ void init(int argc, char **argv);
  std::string getFilePath(const std::string &filename);
  void getFileData(const char *filename, void *&data, int &size);
  
@@ -10,7 +9,8 @@ index 0000000..0000000 100644
  
  bool exists(const char *filename);
  std::string read(const char *filename);
- void write (const std::string &filename, const char *data);
+-void write (const std::string &filename, const char *data);
++void write(const std::string &filename, const std::string &data);
 +sol::object getInfo(const char *filename, sol::this_state s, sol::variadic_args);
 +sol::table getDirectoryItems(const char *dirname, sol::this_state s);
 +bool createDirectory(const char *dirname);
@@ -25,34 +25,38 @@ index 0000000..0000000 100644
  } // filesystem
  } // love
 diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem.cpp
-index 0000000..0000000 100644
 --- a/src/wiilove/modules/filesystem.cpp
 +++ b/src/wiilove/modules/filesystem.cpp
-@@ -22,6 +22,7 @@
+@@ -22,8 +22,10 @@
  // Libraries
  #include <sol/sol.hpp>
  #include <fat.h>
 +#include <algorithm>
++#include <vector>
  #include <string>
  #include <filesystem>
  #include <fstream>
-@@ -106,12 +107,91 @@ std::string read(const char *filename) {
+ #include <cstdlib>
+ 
+@@ -106,12 +108,91 @@ std::string read(const char *filename) {
  
  	return stream.str();
  }
- void write(const std::string &filename, const char *data) {
+-void write(const std::string &filename, const char *data) {
 -	std::ofstream out("save/" + filename); // TODO: Add error handling
++void write(const std::string &filename, const std::string &data) {
 +	std::filesystem::path path = std::filesystem::path("save") / filename;
 +	std::error_code ec;
 +	std::filesystem::create_directories(path.parent_path(), ec);
 +	std::ofstream out(path, std::ios::binary); // TODO: Add error handling
  
- 	out << data; // Write data to file
+-	out << data; // Write data to file
++	out.write(data.data(), static_cast<std::streamsize>(data.size()));
  }
 +
 +// LÖVE-compatible filesystem helpers used by Gen1Recomp's ROM importer and
-+// save/cache management. All mutable paths stay under save/; packaged files
-+// are read from data/ by getFilePath().
++// save/cache management. Mutable paths stay under save/; packaged files are
++// read from data/ by getFilePath().
 +sol::object getInfo(const char *filename, sol::this_state s, sol::variadic_args) {
 +	std::string path = getFilePath(filename);
 +	std::error_code ec;
@@ -125,7 +129,6 @@ index 0000000..0000000 100644
  } // filesystem
  } // love
 diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
-index 0000000..0000000 100644
 --- a/src/wiilove/love.cpp
 +++ b/src/wiilove/love.cpp
 @@ -62,9 +62,18 @@ void init(lua_State *s, int argc, char **argv) {
