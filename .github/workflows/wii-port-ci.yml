@@ -120,41 +120,16 @@ jobs:
           sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           sudo flatpak install --system --noninteractive flathub org.DolphinEmu.dolphin-emu
           xvfb-run -a flatpak run org.DolphinEmu.dolphin-emu --version
-      - name: Compare linked ELF startup in Dolphin
-        continue-on-error: true
+      - name: Validate linked ELF metadata
         shell: bash
         run: |
           set -euo pipefail
-          ELF="$GITHUB_WORKSPACE/dist/build/wii/wiilove/bin/wiilove.elf"
+          ELF="$(find "$GITHUB_WORKSPACE/dist" -type f -name wiilove.elf -print -quit)"
           test -s "$ELF"
-          mkdir -p "$RUNNER_TEMP/elf-user/Config"
-          cat > "$RUNNER_TEMP/elf-user/Config/Dolphin.ini" <<'DOLPHININI'
-          [Analytics]
-          Enabled = False
-          PermissionAsked = True
-
-          [Core]
-          CPUCore = 1
-          DOLPHININI
-          export ELF RUNNER_TEMP
-          xvfb-run -a bash -c '
-            flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
-              --user="$RUNNER_TEMP/elf-user" --batch \
-              --video_backend="Software Renderer" --exec="$ELF" \
-              > "$RUNNER_TEMP/elf-dolphin.log" 2>&1 &
-            emulator_pid=$!
-            sleep 10
-            import -window root "$RUNNER_TEMP/elf-dolphin-screen.png" || true
-            kill -INT "$emulator_pid" 2>/dev/null || true
-            sleep 2
-            kill -KILL "$emulator_pid" 2>/dev/null || true
-            wait "$emulator_pid" 2>/dev/null || true
-          '
-          cat "$RUNNER_TEMP/elf-dolphin.log"
-          if [ -s "$RUNNER_TEMP/elf-dolphin-screen.png" ]; then
-            tesseract "$RUNNER_TEMP/elf-dolphin-screen.png" "$RUNNER_TEMP/elf-dolphin-screen" 2>/dev/null || true
-            cat "$RUNNER_TEMP/elf-dolphin-screen.txt" || true
-          fi
+          echo "ELF artifact located: $ELF"
+          # Dolphin's command-line --exec path is for bootable DOL/ISO images;
+          # do not treat an ELF launched that way as a valid Wii boot test.
+          readelf -h "$ELF"
       - name: Execute DOL in Dolphin and verify startup display
         shell: bash
         run: |
@@ -162,9 +137,12 @@ jobs:
           echo "Workspace: $GITHUB_WORKSPACE"
           echo "Downloaded artifact contents:"
           find "$GITHUB_WORKSPACE/dist" -maxdepth 5 -type f -printf "%p %s bytes\\n" | head -40
-          DOL="$GITHUB_WORKSPACE/dist/dist/wii/apps/Gen1Recomp/boot.dol"
-          test -s "$DOL"
+          DOL="$(find "$GITHUB_WORKSPACE/dist" -type f -path '*/wii/apps/Gen1Recomp/boot.dol' -print -quit)"
+          DEVZIP="$(find "$GITHUB_WORKSPACE/dist" -type f -name gen1recomp-wii-homebrew-dev.zip -print -quit)"
+          test -n "$DOL" && test -s "$DOL"
+          test -n "$DEVZIP" && test -s "$DEVZIP"
           echo "DOL verified: $DOL ($(stat -c %s "$DOL") bytes)"
+          echo "Development package verified: $DEVZIP ($(stat -c %s "$DEVZIP") bytes)"
           python3 - "$DOL" <<'PY'
           import struct, sys
           path = sys.argv[1]
@@ -194,7 +172,7 @@ jobs:
           [Core]
           CPUCore = 1
           DOLPHININI
-          unzip -q "$GITHUB_WORKSPACE/dist/dist/gen1recomp-wii-homebrew-dev.zip" -d "$RUNNER_TEMP/sd-staging"
+          unzip -q "$DEVZIP" -d "$RUNNER_TEMP/sd-staging"
           truncate -s 512M "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mkfs.vfat -F 32 -n GEN1RECOMP "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mcopy -s -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" "$RUNNER_TEMP/sd-staging/apps" ::/
