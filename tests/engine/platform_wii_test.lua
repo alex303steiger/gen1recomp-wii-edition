@@ -15,6 +15,13 @@ local WiiCompat = require("src.platform.WiiCompat")
 eq(WiiCompat.install(), true, "WiiLÖVE detected")
 eq(love.system.getOS(), "Wii", "LÖVE OS compatibility name")
 eq(love.graphics.newImage("icon.png"), "texture:icon.png", "image alias")
+local quitRequested = false
+love.event = { quit = function() quitRequested = true end }
+love.homepressed()
+eq(quitRequested, true, "HOME requests orderly application quit")
+local wiiPoll = function() end
+love.event.poll = wiiPoll
+eq(WiiCompat.eventPollIterator(), wiiPoll, "Wii event poll is used as iterator")
 
 package.loaded["src.core.Platform"] = nil
 local Platform = require("src.core.Platform")
@@ -62,6 +69,9 @@ _G.love = { system = { getOS = function() return "Linux" end } }
 package.loaded["src.platform.WiiCompat"] = nil
 local DesktopCompat = require("src.platform.WiiCompat")
 eq(DesktopCompat.install(), false, "desktop runtime unchanged")
+local desktopIterator = function() end
+_G.love.event = { poll = function() return desktopIterator end }
+eq(DesktopCompat.eventPollIterator(), desktopIterator, "desktop poll returns iterator")
 
 _G.love = savedLove
 package.loaded["src.core.Platform"] = nil
