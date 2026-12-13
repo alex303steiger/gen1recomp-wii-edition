@@ -139,7 +139,7 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 --- a/src/wiilove/main.cpp
 +++ b/src/wiilove/main.cpp
-@@ -20,39 +20,94 @@
+@@ -20,39 +20,97 @@
 -// Libraries
 -#include <sol/sol.hpp>
 -#include <string>
