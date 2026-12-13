@@ -119,6 +119,17 @@ APP_DIR="$ROOT/dist/wii/apps/Gen1Recomp"
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/data" "$APP_DIR/save"
 
+# Dolphin otherwise treats some directly launched Wii homebrew DOLs as GameCube
+# executables. Keep the canonical Wii-mode marker in the executable text.
+python3 - "$DOL" <<'PY'
+import pathlib, sys
+image = pathlib.Path(sys.argv[1]).read_bytes()
+marker = bytes.fromhex("7c13fba6")
+if marker not in image:
+    raise SystemExit("Wii DOL is missing Dolphin's Wii-mode marker (0x7c13fba6)")
+print("Verified Dolphin Wii-mode marker in DOL text.")
+PY
+
 cp "$DOL" "$APP_DIR/boot.dol"
 cp "$WIILOVE_DIR/game/icon.png" "$APP_DIR/icon.png"
 cp "$ROOT/main.lua" "$APP_DIR/data/main.lua"
