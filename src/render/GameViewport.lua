@@ -4,6 +4,7 @@
 -- pass-through and allocates no canvas.
 
 local Runtime = require("src.mods.Runtime")
+local WiiCompat = require("src.platform.WiiCompat")
 
 local Viewport = {
   rect = nil,
@@ -123,6 +124,7 @@ function Viewport.target()
 end
 
 function Viewport.setTarget()
+  if WiiCompat.isWii() then return end
   love.graphics.setCanvas(Viewport.canvas)
 end
 
@@ -147,7 +149,7 @@ function Viewport.localSafeRect(x, y, w, h)
 end
 
 function Viewport.finish(game)
-  if not Viewport.active() then return end
+  if WiiCompat.isWii() or not Viewport.active() then return end
   local G = love.graphics
   local rect, full = Viewport.rect, Viewport.full
   G.setCanvas()
