@@ -26,6 +26,27 @@ function WiiCompat.install()
     end
   end
 
+  -- WiiLÖVE's GRRLIB wrappers accept byte colors (0-255), while LÖVE 11.x
+  -- game code supplies normalized channels (0-1). Convert only normalized
+  -- values so existing byte-valued calls remain unchanged.
+  local function colorChannel(value)
+    if type(value) == "number" and value >= 0 and value <= 1 then
+      return math.floor(value * 255 + 0.5)
+    end
+    return value
+  end
+  local function wrapColor(name)
+    if not graphics or type(graphics[name]) ~= "function" then return end
+    local original = graphics[name]
+    graphics[name] = function(r, g, b, a)
+      return original(colorChannel(r), colorChannel(g),
+        colorChannel(b), colorChannel(a))
+    end
+  end
+  wrapColor("setColor")
+  wrapColor("setBackgroundColor")
+  wrapColor("clear")
+
   -- WiiLÖVE sends HOME as a separate event. Queue the ordinary quit event
   -- so the application's love.quit callback can perform its cleanup.
   love.homepressed = function()
