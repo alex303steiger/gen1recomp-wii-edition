@@ -3,6 +3,7 @@
 -- avoids stubbing canvases, shaders, data codecs, mounts or threaded audio.
 
 local WiiCompat = {}
+local installedOnWii = false
 
 function WiiCompat.install()
   local system = love and love.system
@@ -10,6 +11,8 @@ function WiiCompat.install()
 
   local ok, consoleName = pcall(system.getConsole)
   if not ok or consoleName ~= "Wii" then return false end
+
+  installedOnWii = true
 
   if type(system.getOS) ~= "function" then
     system.getOS = function() return "Wii" end
@@ -23,7 +26,26 @@ function WiiCompat.install()
     end
   end
 
+  -- WiiLÖVE sends HOME as a separate event. Queue the ordinary quit event
+  -- so the application's love.quit callback can perform its cleanup.
+  love.homepressed = function()
+    local event = love.event
+    if event and type(event.quit) == "function" then event.quit() end
+  end
+
   return true
+end
+
+-- LÖVE 11.x calls poll() to obtain an iterator; WiiLÖVE uses poll itself as
+-- the iterator. This keeps custom event loops portable without changing the
+-- runtime's public API.
+function WiiCompat.eventPollIterator()
+  local event = love and love.event
+  if not event or type(event.poll) ~= "function" then
+    return function() return nil end
+  end
+  if installedOnWii then return event.poll end
+  return event.poll()
 end
 
 return WiiCompat
