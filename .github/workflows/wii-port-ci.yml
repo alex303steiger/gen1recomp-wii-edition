@@ -223,7 +223,7 @@ jobs:
           DOLPHIN_BIN="$(command -v dolphin-emu)"
           cat > "$RUNNER_TEMP/run-dolphin-batch.sh" <<'DOLPHIN'
           set -euo pipefail
-          "$DOLPHIN_BIN" --batch --user="$RUNNER_TEMP/dolphin-user" --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
+          "$DOLPHIN_BIN" --user="$RUNNER_TEMP/dolphin-user" --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
           emulator_pid=$!
           cleanup() {
             local pid="${emulator_pid:-}"
@@ -257,6 +257,15 @@ jobs:
             fi
             sleep 1
           done
+          # Capture the actual emulated display. A live Dolphin process alone does
+          # not prove that the DOL reached main() or rendered anything.
+          sleep 2
+          import -window root "$RUNNER_TEMP/dolphin-screen.png" 2>/dev/null || true
+          if [ -s "$RUNNER_TEMP/dolphin-screen.png" ]; then
+            tesseract "$RUNNER_TEMP/dolphin-screen.png" "$RUNNER_TEMP/dolphin-screen" 2>/dev/null || true
+            echo "===== OCR of Dolphin display ====="
+            cat "$RUNNER_TEMP/dolphin-screen.txt" 2>/dev/null || true
+          fi
           echo "===== Dolphin process diagnostics ====="
           ps -eo pid,ppid,stat,args | grep -E "[d]olphin|[D]olphin" || true
           echo "===== Dolphin log ====="
