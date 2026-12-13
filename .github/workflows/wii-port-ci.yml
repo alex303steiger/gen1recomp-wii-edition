@@ -179,27 +179,29 @@ jobs:
           export DOL RUNNER_TEMP
           xvfb-run -a bash -c '
             set -euo pipefail
-            flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
+            setsid flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
               --user="$RUNNER_TEMP/dolphin-user" --batch \
               --config=Core.WiiSDCard=true \
               --video_backend="Software Renderer" --exec="$DOL" \
               > "$RUNNER_TEMP/dolphin.log" 2>&1 &
             emulator_pid=$!
             cleanup() {
-              kill -INT "$emulator_pid" 2>/dev/null || true
+              # Dolphin's Flatpak wrapper can leave the emulator child alive.
+              # Run it in its own process group and stop the whole group.
+              kill -INT -- "-$emulator_pid" 2>/dev/null || true
               for _ in {1..10}; do
-                kill -0 "$emulator_pid" 2>/dev/null || break
+                kill -0 -- "-$emulator_pid" 2>/dev/null || break
                 sleep 0.5
               done
-              if kill -0 "$emulator_pid" 2>/dev/null; then
-                kill -TERM "$emulator_pid" 2>/dev/null || true
+              if kill -0 -- "-$emulator_pid" 2>/dev/null; then
+                kill -TERM -- "-$emulator_pid" 2>/dev/null || true
               fi
               for _ in {1..10}; do
-                kill -0 "$emulator_pid" 2>/dev/null || break
+                kill -0 -- "-$emulator_pid" 2>/dev/null || break
                 sleep 0.5
               done
-              if kill -0 "$emulator_pid" 2>/dev/null; then
-                kill -KILL "$emulator_pid" 2>/dev/null || true
+              if kill -0 -- "-$emulator_pid" 2>/dev/null; then
+                kill -KILL -- "-$emulator_pid" 2>/dev/null || true
               fi
               wait "$emulator_pid" 2>/dev/null || true
             }
