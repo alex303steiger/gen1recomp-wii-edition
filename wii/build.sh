@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD_ROOT="${BUILD_ROOT:-$ROOT/build/wii}"
+WIILOVE_DIR="$BUILD_ROOT/wiilove"
+WIILOVE_COMMIT="6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3"
+PATCH="$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
+
+fail() {
+  printf 'Wii build setup error: %s\n' "$*" >&2
+  exit 1
+}
+
+: "${DEVKITPRO:?Set DEVKITPRO to your devkitPro installation}"
+: "${DEVKITPPC:?Set DEVKITPPC to your devkitPPC installation}"
+command -v git >/dev/null 2>&1 || fail "git is required"
+command -v make >/dev/null 2>&1 || fail "GNU make is required"
+command -v powerpc-eabi-gcc >/dev/null 2>&1 || fail "powerpc-eabi-gcc is not on PATH"
+
+# WiiLÖVE's Makefile depends on these exact packages from htv-dkp-libs.
+if command -v pacman >/dev/null 2>&1; then
+  missing=()
+  for pkg in libogc-mod libfat-mod-ogc wii-luajit wii-audiogc wii-grrlib-mod ppc-freetype; do
+    pacman -Q "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+  done
+  if (("${#missing[@]}" > 0)); then
+    printf 'Missing WiiLÖVE packages: %s\n' "${missing[*]}" >&2
+    printf 'These packages are required by WiiLÖVE; install them through the devkitPro pacman environment before building.\n' >&2
+    exit 2
+  fi
+fi
+
+[[ -f "$PATCH" ]] || fail "missing runtime patch: $PATCH"
+mkdir -p "$BUILD_ROOT"
+
+if [[ ! -d "$WIILOVE_DIR/.git" ]]; then
+  git clone https://github.com/HTV04/wiilove.git "$WIILOVE_DIR"
+fi
+
+git -C "$WIILOVE_DIR" fetch --depth 1 origin "$WIILOVE_COMMIT"
+git -C "$WIILOVE_DIR" checkout --detach "$WIILOVE_COMMIT"
+git -C "$WIILOVE_DIR" reset --hard "$WIILOVE_COMMIT"
+git -C "$WIILOVE_DIR" clean -fdx
+git -C "$WIILOVE_DIR" apply --check "$PATCH" || fail "WiiLÖVE filesystem patch no longer applies cleanly"
+git -C "$WIILOVE_DIR" apply "$PATCH"
+
+printf '\nBuilding pinned WiiLÖVE runtime...\n'
+make -C "$WIILOVE_DIR" WIILOVE_BUILD=debug WIILOVE_MODE=debug
+
+DOL="$WIILOVE_DIR/bin/wiilove.dol"
+[[ -s "$DOL" ]] || fail "WiiLÖVE did not produce $DOL"
+
+APP_DIR="$ROOT/dist/wii/apps/Gen1Recomp"
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR/data" "$APP_DIR/save"
+
+cp "$DOL" "$APP_DIR/boot.dol"
+cp "$WIILOVE_DIR/game/icon.png" "$APP_DIR/icon.png"
+cp "$ROOT/main.lua" "$APP_DIR/data/main.lua"
+cp "$ROOT/conf.lua" "$APP_DIR/data/conf.lua"
+cp -R "$ROOT/src" "$ROOT/assets" "$ROOT/data" "$APP_DIR/data/"
+
+cat > "$APP_DIR/meta.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>Gen1Recomp Wii Edition</name>
+  <version>0.1.0-dev</version>
+  <coder>Gen1Recomp Wii Port</coder>
+  <short_description>Gen1Recomp homebrew port for Nintendo Wii</short_description>
+  <long_description>Development build. Requires a supported, user-supplied game ROM. Not a public release.</long_description>
+</app>
+XML
+
+mkdir -p "$ROOT/dist/wii"
+(
+  cd "$ROOT/dist/wii"
+  zip -qr -9 "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip" apps/Gen1Recomp
+)
+
+printf '\nCreated development package:\n%s\n' "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip"
+printf 'This is a development build, not a verified release. Hardware testing is still required.\n'
