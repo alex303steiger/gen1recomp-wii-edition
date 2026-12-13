@@ -125,7 +125,13 @@ jobs:
           set -euo pipefail
           DOL="$GITHUB_WORKSPACE/dist/wii/apps/Gen1Recomp/boot.dol"
           test -s "$DOL"
-          mkdir -p "$RUNNER_TEMP/dolphin-user/Wii" "$RUNNER_TEMP/sd-staging"
+          mkdir -p "$RUNNER_TEMP/dolphin-user/Wii" "$RUNNER_TEMP/dolphin-user/Config" "$RUNNER_TEMP/sd-staging"
+          # Pre-answer Dolphin's first-run opt-in prompt so it cannot block headless boot.
+          cat > "$RUNNER_TEMP/dolphin-user/Config/Dolphin.ini" <<'DOLPHININI'
+          [Analytics]
+          Enabled = False
+          PermissionAsked = True
+          DOLPHININI
           unzip -q "$GITHUB_WORKSPACE/dist/gen1recomp-wii-homebrew-dev.zip" -d "$RUNNER_TEMP/sd-staging"
           truncate -s 512M "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mkfs.vfat -F 32 -n GEN1RECOMP "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
