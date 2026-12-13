@@ -19,6 +19,20 @@ function WiiCompat.install()
   end
 
   local graphics = love.graphics
+  -- WiiLÖVE's GRRLIB texture path uses nearest-neighbour sampling and does
+  -- not expose LÖVE's mutable default-filter state. main.lua calls this
+  -- unconditionally during love.load; leaving it absent aborts startup
+  -- before the launcher or ROM importer can be created. Preserve the game's
+  -- requested pixel-art mode and reject unsupported filtering explicitly.
+  if graphics and type(graphics.setDefaultFilter) ~= "function" then
+    graphics.setDefaultFilter = function(min, mag)
+      min = min or "linear"
+      mag = mag or min
+      if min ~= "nearest" or mag ~= "nearest" then
+        error("WiiLÖVE supports nearest-neighbour texture filtering only", 2)
+      end
+    end
+  end
   if graphics and type(graphics.newImage) ~= "function"
       and type(graphics.newTexture) == "function" then
     graphics.newImage = function(path)
