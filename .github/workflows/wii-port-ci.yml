@@ -51,6 +51,14 @@ jobs:
         run: |
           luajit -b main.lua /tmp/gen1recomp-main.luac
           luajit -b conf.lua /tmp/gen1recomp-conf.luac
+      - name: Compile every shipped Lua module
+        run: |
+          count=0
+          while IFS= read -r -d '' file; do
+            luajit -b "$file" /tmp/gen1recomp-module.luac
+            count=$((count + 1))
+          done < <(find src -type f -name '*.lua' -print0)
+          echo "LuaJIT syntax-checked $count source modules."
       - name: Check Wii build script syntax
         run: bash -n wii/build.sh
       - name: Wii platform and controller tests
