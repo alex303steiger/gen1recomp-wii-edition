@@ -209,15 +209,21 @@ jobs:
 
           [Core]
           CPUCore = 1
+          WiiSDCard = True
           DOLPHININI
           unzip -q "$DEVZIP" -d "$RUNNER_TEMP/sd-staging"
           truncate -s 512M "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mkfs.vfat -F 32 -n GEN1RECOMP "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mcopy -s -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" "$RUNNER_TEMP/sd-staging/apps" ::/
+          # Dolphin's SD image is selected by General.WiiSDCardPath. Enabling
+          # Core.WiiSDCard alone does not point Dolphin at our generated image.
+          printf '\\n[General]\\nWiiSDCardPath = %s\\n' "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" >> "$RUNNER_TEMP/dolphin-user/Config/Dolphin.ini"
+          echo "===== Emulated SD card contents ====="
+          mdir -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ::/apps/Gen1Recomp
           DOLPHIN_BIN="$(command -v dolphin-emu)"
           cat > "$RUNNER_TEMP/run-dolphin-batch.sh" <<'DOLPHIN'
           set -euo pipefail
-          "$DOLPHIN_BIN" --batch --user="$RUNNER_TEMP/dolphin-user" --config=Core.WiiSDCard=true --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
+          "$DOLPHIN_BIN" --batch --user="$RUNNER_TEMP/dolphin-user" --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
           emulator_pid=$!
           cleanup() {
             local pid="${emulator_pid:-}"
