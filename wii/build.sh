@@ -72,8 +72,9 @@ done
 # Add stock libogc after the custom archive so only missing startup symbols
 # are drawn from it.
 if ! grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile"; then
-  sed -i '/^[[:space:]]*-lbte -logc -lm$/a\
-			$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile"
+  awk '{ print; if ($0 ~ /^[[:space:]]*-lbte -logc -lm$/) print "\\t\\t\\t$(DEVKITPRO)/libogc/lib/wii/libogc.a" }' \
+    "$WIILOVE_DIR/Makefile" > "$WIILOVE_DIR/Makefile.wii"
+  mv "$WIILOVE_DIR/Makefile.wii" "$WIILOVE_DIR/Makefile"
 fi
 grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile" || fail "could not add standard libogc startup archive"
 
