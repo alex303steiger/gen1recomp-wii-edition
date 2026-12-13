@@ -265,14 +265,23 @@ jobs:
           '
           cat "$RUNNER_TEMP/dolphin.log"
           test -s "$RUNNER_TEMP/dolphin-screen.png"
-          tesseract "$RUNNER_TEMP/dolphin-screen.png" "$RUNNER_TEMP/dolphin-screen" 2>/dev/null
-          cat "$RUNNER_TEMP/dolphin-screen.txt"
-          grep -Eiq "Gen1Recomp Wii startup|Gen1Recomp" "$RUNNER_TEMP/dolphin-screen.txt"
+          # Extract SD diagnostics before assertions so failed boots still preserve
+          # the first native startup checkpoint/error in the uploaded artifact.
           if [ -f "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ]; then
             mcopy -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ::/apps/Gen1Recomp/startup.log "$RUNNER_TEMP/startup.log" || true
           fi
           if [ -s "$RUNNER_TEMP/startup.log" ]; then
+            echo "===== Wii startup.log ====="
             cat "$RUNNER_TEMP/startup.log"
+          else
+            echo "No startup.log was written to the emulated SD card."
+          fi
+          tesseract "$RUNNER_TEMP/dolphin-screen.png" "$RUNNER_TEMP/dolphin-screen" 2>/dev/null || true
+          echo "===== Captured screen OCR ====="
+          cat "$RUNNER_TEMP/dolphin-screen.txt" || true
+          if ! grep -Eiq "Gen1Recomp Wii startup|Gen1Recomp" "$RUNNER_TEMP/dolphin-screen.txt"; then
+            echo "Game startup banner was not visible. See dolphin.log and startup.log artifacts." >&2
+            exit 1
           fi
       - name: Upload Dolphin boot evidence
         if: always()
