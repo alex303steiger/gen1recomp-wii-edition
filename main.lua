@@ -316,6 +316,9 @@ local function endProcessOnce()
 end
 
 local function readRelaunchHandoff()
+  -- WiiLÖVE has no desktop relaunch-marker filesystem API. HOME exits back
+  -- to the loader on Wii, so this desktop-only handoff is not applicable.
+  if IS_WII then return nil end
   if not love.filesystem.getInfo(RELAUNCH_MARKER) then return nil end
   local raw = love.filesystem.read(RELAUNCH_MARKER)
   pcall(love.filesystem.remove, RELAUNCH_MARKER)
