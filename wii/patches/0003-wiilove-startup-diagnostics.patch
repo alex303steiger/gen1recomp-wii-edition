@@ -197,19 +197,22 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +#include "boot_lua.h"
 +
 +static void showStartupStatus(const char *message) {
-+	VIDEO_Init();
-+	GXRModeObj *mode = VIDEO_GetPreferredMode(NULL);
-+	void *framebuffer = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
-+	__console_init(framebuffer, 20, 20, mode->fbWidth, mode->xfbHeight, mode->fbWidth * 2);
-+	VIDEO_Configure(mode);
-+	VIDEO_SetNextFramebuffer(framebuffer);
-+	VIDEO_SetBlack(0);
-+	VIDEO_Flush();
-+	VIDEO_WaitVSync();
-+	std::printf("Gen1Recomp Wii startup\n\n%s\n", message);
++	static bool initialized = false;
++	if (!initialized) {
++		VIDEO_Init();
++		GXRModeObj *mode = VIDEO_GetPreferredMode(NULL);
++		void *framebuffer = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
++		__console_init(framebuffer, 20, 20, mode->fbWidth, mode->xfbHeight, mode->fbWidth * 2);
++		VIDEO_Configure(mode);
++		VIDEO_SetNextFramebuffer(framebuffer);
++		VIDEO_SetBlack(0);
++		VIDEO_Flush();
++		VIDEO_WaitVSync();
++		initialized = true;
++	}
++	std::printf("Gen1Recomp Wii startup\\n\\n%s\\n", message);
 +	std::fflush(stdout);
 +}
-+
 +static std::string getStartupLogPath(int argc, char **argv) {
 +	const std::string fallback = "sd:/apps/Gen1Recomp/startup.log";
 +	if (argc <= 0 || argv == nullptr || argv[0] == nullptr || argv[0][0] == '\0') {
