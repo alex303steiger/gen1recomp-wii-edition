@@ -126,7 +126,7 @@ jobs:
       - name: Install Dolphin and virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install -y dolphin-emu xvfb imagemagick tesseract-ocr dosfstools mtools unzip libxcb-cursor0 dbus-x11 xdg-utils xdotool
+          sudo apt-get install -y dolphin-emu xvfb imagemagick tesseract-ocr dosfstools mtools unzip libxcb-cursor0 dbus-x11 xdg-utils xdotool x11-utils
           mkdir -p "$RUNNER_TEMP/xdg-runtime"
           chmod 700 "$RUNNER_TEMP/xdg-runtime"
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
@@ -245,19 +245,21 @@ jobs:
           "$DOLPHIN_BIN" --user="$RUNNER_TEMP/dolphin-user" --config=Core.WiiSDCard=true --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
           emulator_pid=$!
           cleanup() {
-            kill -INT "$emulator_pid" 2>/dev/null || true
+            local pid="${emulator_pid:-}"
+            [ -n "$pid" ] || return 0
+            kill -INT "$pid" 2>/dev/null || true
             for _ in {1..10}; do
-              state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+              state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
               if [ -z "$state" ] || [[ "$state" == Z* ]]; then break; fi
               sleep 0.5
             done
-            state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+            state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
             if [ -n "$state" ] && [[ "$state" != Z* ]]; then
-              kill -TERM "$emulator_pid" 2>/dev/null || true
+              kill -TERM "$pid" 2>/dev/null || true
               sleep 1
-              kill -KILL "$emulator_pid" 2>/dev/null || true
+              kill -KILL "$pid" 2>/dev/null || true
             fi
-            wait "$emulator_pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
           }
           trap cleanup EXIT
           sleep 35
