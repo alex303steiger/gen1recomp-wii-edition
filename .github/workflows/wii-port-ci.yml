@@ -155,7 +155,7 @@ jobs:
           export CONTROL_DOL RUNNER_TEMP
           xvfb-run -a bash -c '
             set -euo pipefail
-            setsid flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
+            setsid flatpak run --filesystem=host --socket=x11 --share=ipc --device=dri org.DolphinEmu.dolphin-emu \
               --user="$RUNNER_TEMP/control-user" --batch \
               --video_backend="Software Renderer" --exec="$CONTROL_DOL" \
               > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
@@ -224,7 +224,7 @@ jobs:
           export DOL RUNNER_TEMP
           xvfb-run -a bash -c '
             set -euo pipefail
-            setsid flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
+            setsid flatpak run --filesystem=host --socket=x11 --share=ipc --device=dri org.DolphinEmu.dolphin-emu \
               --user="$RUNNER_TEMP/dolphin-user" --batch \
               --config=Core.WiiSDCard=true \
               --video_backend="Software Renderer" --exec="$DOL" \
