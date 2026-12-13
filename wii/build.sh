@@ -16,6 +16,7 @@ fail() {
 : "${DEVKITPPC:?Set DEVKITPPC to your devkitPPC installation}"
 command -v git >/dev/null 2>&1 || fail "git is required"
 command -v make >/dev/null 2>&1 || fail "GNU make is required"
+command -v zip >/dev/null 2>&1 || fail "zip is required to package the Homebrew Channel app"
 command -v powerpc-eabi-gcc >/dev/null 2>&1 || fail "powerpc-eabi-gcc is not on PATH"
 
 # WiiLÖVE's Makefile depends on these exact packages from htv-dkp-libs.
