@@ -281,7 +281,18 @@ local function openImportSource(path)
   -- Desktop picker paths live outside LÖVE's virtual filesystem. Prefer the
   -- native file handle so a 1.46 GiB disc is never copied to a temp file or
   -- read into one Lua string before validation.
-  local native = require("src.core.SaveData").openNative(path, "rb")
+  local SaveData = require("src.core.SaveData")
+  local native = SaveData.openNative(path, "rb")
+  -- WiiLÖVE's working directory is the app folder, while files discovered by
+  -- getDirectoryItems("") live in its save/ directory. Resolve those basenames
+  -- against the writable save root so ROM imports can stream from SD/USB.
+  if not native and Platform.isWii() and love.filesystem.getSaveDirectory
+      and not path:match("^/") and not path:match("^%a:") then
+    local ok, saveDir = pcall(love.filesystem.getSaveDirectory)
+    if ok and type(saveDir) == "string" and saveDir ~= "" then
+      native = SaveData.openNative(saveDir .. "/" .. path, "rb")
+    end
+  end
   if native then
     local size, sizeErr = native:seek("end")
     if size == nil or size == false then
