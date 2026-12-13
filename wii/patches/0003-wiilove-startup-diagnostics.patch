@@ -195,6 +195,8 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +
 +// Data
 +#include "boot_lua.h"
++// Dolphin needs this Wii-mode marker in a directly booted homebrew DOL.
++asm(".pushsection .text\\n\\t.long 0x7c13fba6\\n\\t.popsection");
 +
 +static void showStartupStatus(const char *message) {
 +	static bool initialized = false;
