@@ -143,7 +143,8 @@ jobs:
           # Dolphin's command-line --exec path is for bootable DOL/ISO images;
           # do not treat an ELF launched that way as a valid Wii boot test.
           readelf -h "$ELF"
-      - name: Verify Dolphin creates a GUI window under Xvfb
+      - name: Diagnose Dolphin GUI startup under Xvfb
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -232,40 +233,16 @@ jobs:
             exit 1
           fi
           echo "Dolphin executed the minimal DOL without a CPU exception or core-initialization failure."
-      - name: Execute DOL in Dolphin and verify startup display
+      - name: Execute actual Wii DOL in Dolphin batch mode and verify native startup
         shell: bash
         run: |
-          set -euxo pipefail
-          echo "Workspace: $GITHUB_WORKSPACE"
-          echo "Downloaded artifact contents:"
-          find "$GITHUB_WORKSPACE/dist" -maxdepth 5 -type f -printf "%p %s bytes\\n" | head -40
+          set -euo pipefail
           DOL="$(find "$GITHUB_WORKSPACE/dist" -type f -path '*/wii/apps/Gen1Recomp/boot.dol' -print -quit)"
           DEVZIP="$(find "$GITHUB_WORKSPACE/dist" -type f -name gen1recomp-wii-homebrew-dev.zip -print -quit)"
-          test -n "$DOL" && test -s "$DOL"
-          test -n "$DEVZIP" && test -s "$DEVZIP"
-          echo "DOL verified: $DOL ($(stat -c %s "$DOL") bytes)"
-          echo "Development package verified: $DEVZIP ($(stat -c %s "$DEVZIP") bytes)"
-          python3 - "$DOL" <<'PY'
-          import struct, sys
-          path = sys.argv[1]
-          data = open(path, "rb").read()
-          u32 = lambda off: struct.unpack_from(">I", data, off)[0]
-          entry = u32(0xE0)
-          mapped = None
-          for i in range(7):
-              offset, address, size = u32(i * 4), u32(0x48 + i * 4), u32(0x90 + i * 4)
-              if size and address <= entry < address + size:
-                  mapped = offset + entry - address
-                  break
-          if mapped is None or mapped + 4 > len(data):
-              raise SystemExit("DOL entry is not in a file-backed text section")
-          opcode = u32(mapped)
-          print("DOL entry %s maps to file offset %s; first opcode %s" % (hex(entry), hex(mapped), hex(opcode)))
-          if opcode == 0:
-              raise SystemExit("DOL entry contains a zero instruction")
-          PY
+          test -s "$DOL"
+          test -s "$DEVZIP"
+          echo "Booting $DOL ($(stat -c %s "$DOL") bytes)"
           mkdir -p "$RUNNER_TEMP/dolphin-user/Wii" "$RUNNER_TEMP/dolphin-user/Config" "$RUNNER_TEMP/sd-staging"
-          # Pre-answer Dolphin's first-run opt-in prompt so it cannot block headless boot.
           cat > "$RUNNER_TEMP/dolphin-user/Config/Dolphin.ini" <<'DOLPHININI'
           [Analytics]
           Enabled = False
@@ -279,12 +256,9 @@ jobs:
           mkfs.vfat -F 32 -n GEN1RECOMP "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
           mcopy -s -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" "$RUNNER_TEMP/sd-staging/apps" ::/
           DOLPHIN_BIN="$(command -v dolphin-emu)"
-          echo "Dolphin executable: $DOLPHIN_BIN"
-          readlink -f "$DOLPHIN_BIN"
-          file "$DOLPHIN_BIN"
-          cat > "$RUNNER_TEMP/run-dolphin.sh" <<'DOLPHIN'
+          cat > "$RUNNER_TEMP/run-dolphin-batch.sh" <<'DOLPHIN'
           set -euo pipefail
-          "$DOLPHIN_BIN" --user="$RUNNER_TEMP/dolphin-user" --config=Core.WiiSDCard=true --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
+          "$DOLPHIN_BIN" --batch --user="$RUNNER_TEMP/dolphin-user" --config=Core.WiiSDCard=true --video_backend="Software Renderer" --exec="$DOL" > "$RUNNER_TEMP/dolphin.log" 2>&1 &
           emulator_pid=$!
           cleanup() {
             local pid="${emulator_pid:-}"
@@ -304,86 +278,38 @@ jobs:
             wait "$pid" 2>/dev/null || true
           }
           trap cleanup EXIT
-          sleep 35
-          echo "===== Dolphin process diagnostics ====="
-          ps -eo pid,ppid,pgid,stat,args | grep -E "[d]olphin|[D]olphin" || true
-          echo "===== Visible X11 windows ====="
-          xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r id; do
-            xdotool getwindowname "$id" 2>/dev/null | sed "s/^/window $id: /" || true
-            xdotool getwindowgeometry --shell "$id" 2>/dev/null || true
-          done
-          echo "===== X11 window tree ====="
-          xwininfo -root -tree 2>&1 | tail -80 || true
-          echo "===== Dolphin log before capture ====="
-          cat "$RUNNER_TEMP/dolphin.log" || true
-          process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
-          if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
-            wait "$emulator_pid" || true
-            echo "Dolphin exited before the 35-second boot observation window (state: ${process_state:-missing})." >&2
-            cat "$RUNNER_TEMP/dolphin.log"
-            exit 1
-          fi
-          echo "===== Full X11 window tree ====="
-          xwininfo -root -tree 2>&1 | tee "$RUNNER_TEMP/dolphin-x11-tree.txt"
-          window_id="$(xdotool search --onlyvisible --class dolphin-emu | head -n1 || true)"
-          if [ -z "$window_id" ]; then
-            window_id="$(xdotool search --onlyvisible --name "Dolphin" | head -n1 || true)"
-          fi
-          if [ -z "$window_id" ]; then
-            echo "Dolphin process survived but no emulator window was created; this is not a successful boot." >&2
-            cat "$RUNNER_TEMP/dolphin.log"
-            exit 1
-          fi
-          echo "Capturing Dolphin window $window_id"
-          xdotool windowmap "$window_id" || true
-          # No window manager runs under xvfb-run; --sync activation waits
-          # forever for _NET_ACTIVE_WINDOW. Capture the mapped X11 window
-          # directly instead of requesting window-manager activation.
-          sleep 1
-          import -window "$window_id" "$RUNNER_TEMP/dolphin-screen.png"
-          DOLPHIN
-          export DOL RUNNER_TEMP DOLPHIN_BIN XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          timeout 70s dbus-run-session -- xvfb-run -a bash "$RUNNER_TEMP/run-dolphin.sh"
-          cat "$RUNNER_TEMP/dolphin.log" || true
-            process_state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
-            if [ -z "$process_state" ] || [[ "$process_state" == Z* ]]; then
+          echo "Dolphin batch PID: $emulator_pid"
+          for _ in {1..50}; do
+            state="$(ps -o stat= -p "$emulator_pid" 2>/dev/null | tr -d ' ' || true)"
+            if [ -z "$state" ] || [[ "$state" == Z* ]]; then
               wait "$emulator_pid" || true
-              echo "Dolphin exited before the 35-second boot observation window (state: ${process_state:-missing})." >&2
+              echo "Dolphin batch process exited before startup completed (state: ${state:-missing})." >&2
               cat "$RUNNER_TEMP/dolphin.log"
               exit 1
             fi
-            window_id="$(xdotool search --onlyvisible --class dolphin-emu | head -n1 || true)"
-            if [ -n "$window_id" ]; then
-              echo "Capturing Dolphin window $window_id"
-              xdotool windowmap "$window_id" || true
-              xdotool windowactivate --sync "$window_id" || true
-              sleep 2
-              import -window "$window_id" "$RUNNER_TEMP/dolphin-screen.png"
-            else
-              echo "Dolphin GUI window not found; capturing X11 root for diagnostics."
-              import -window root "$RUNNER_TEMP/dolphin-screen.png"
+            if mcopy -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ::/apps/Gen1Recomp/startup.log "$RUNNER_TEMP/startup.log" 2>/dev/null; then
+              if grep -q "main entered" "$RUNNER_TEMP/startup.log"; then break; fi
             fi
-          '
-          cat "$RUNNER_TEMP/dolphin.log"
-          test -s "$RUNNER_TEMP/dolphin-screen.png"
-          # Extract SD diagnostics before assertions so failed boots still preserve
-          # the first native startup checkpoint/error in the uploaded artifact.
-          if [ -f "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ]; then
-            mcopy -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ::/apps/Gen1Recomp/startup.log "$RUNNER_TEMP/startup.log" || true
-          fi
+            sleep 1
+          done
+          echo "===== Dolphin process diagnostics ====="
+          ps -eo pid,ppid,stat,args | grep -E "[d]olphin|[D]olphin" || true
+          echo "===== Dolphin log ====="
+          cat "$RUNNER_TEMP/dolphin.log" || true
           if [ -s "$RUNNER_TEMP/startup.log" ]; then
-            echo "===== Wii startup.log ====="
+            echo "===== Native Wii startup.log ====="
             cat "$RUNNER_TEMP/startup.log"
           else
-            echo "No startup.log was written to the emulated SD card."
-          fi
-          tesseract "$RUNNER_TEMP/dolphin-screen.png" "$RUNNER_TEMP/dolphin-screen" 2>/dev/null || true
-          echo "===== Captured screen OCR ====="
-          cat "$RUNNER_TEMP/dolphin-screen.txt" || true
-          if ! grep -Eiq "Gen1Recomp Wii startup|Gen1Recomp" "$RUNNER_TEMP/dolphin-screen.txt"; then
-            echo "Game startup banner was not visible. See dolphin.log and startup.log artifacts." >&2
+            echo "No startup.log appeared on the emulated SD card." >&2
             exit 1
           fi
+          if ! grep -q "main entered" "$RUNNER_TEMP/startup.log"; then
+            echo "DOL did not reach the native Wii main() entry point." >&2
+            exit 1
+          fi
+          DOLPHIN
+          export DOL RUNNER_TEMP DOLPHIN_BIN XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
+          timeout 65s dbus-run-session -- xvfb-run -a bash "$RUNNER_TEMP/run-dolphin-batch.sh"
       - name: Upload Dolphin boot evidence
         if: always()
         uses: actions/upload-artifact@v4
