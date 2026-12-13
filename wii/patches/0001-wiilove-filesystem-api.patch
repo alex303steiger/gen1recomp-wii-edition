@@ -1,7 +1,7 @@
 diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem.hpp
 --- a/src/wiilove/modules/filesystem.hpp
 +++ b/src/wiilove/modules/filesystem.hpp
-@@ -33,11 +33,21 @@ void init(int argc, char **argv);
+@@ -33,13 +33,22 @@ void init(int argc, char **argv);
  std::string getFilePath(const std::string &filename);
  void getFileData(const char *filename, void *&data, int &size);
  
@@ -38,7 +38,7 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
  #include <fstream>
  #include <cstdlib>
  
-@@ -106,12 +108,91 @@ std::string read(const char *filename) {
+@@ -106,13 +108,87 @@ std::string read(const char *filename) {
  
  	return stream.str();
  }
@@ -131,7 +131,7 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
 diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 --- a/src/wiilove/love.cpp
 +++ b/src/wiilove/love.cpp
-@@ -62,9 +62,18 @@ void init(lua_State *s, int argc, char **argv) {
+@@ -62,8 +62,17 @@ void init(lua_State *s, int argc, char **argv) {
  
  		"filesystem", lua.create_table_with(
  			"exists", love::filesystem::module::exists,
