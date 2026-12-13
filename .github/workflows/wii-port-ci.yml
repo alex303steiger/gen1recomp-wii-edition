@@ -24,13 +24,16 @@ jobs:
             git -C /tmp/wiilove apply "$patch"
           done
           cat >> /tmp/wiilove/Makefile <<'MAKE'
-          LDFLAGS += -Wl,--defsym=__stack_end=__bss_end \
+          LDFLAGS += -Wl,-e,_start -Wl,-u,_start \
+            -Wl,--defsym=__stack_end=__bss_end \
             -Wl,--defsym=__stack_addr=__bss_end+0x20000 \
             -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
             -Wl,--defsym=__intrstack_end=__bss_end+0x20000 \
             -Wl,--defsym=__gxregs=0x817ff000 \
             -Wl,--defsym=__end__=__bss_end
           MAKE
+          grep -Fq -- '-Wl,-e,_start' /tmp/wiilove/Makefile
+          grep -Fq -- '-Wl,-u,_start' /tmp/wiilove/Makefile
           for symbol in __stack_addr __stack_end __intrstack_addr __intrstack_end __gxregs __end__; do
             grep -Fq -- "--defsym=$symbol" /tmp/wiilove/Makefile
           done
