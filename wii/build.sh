@@ -27,7 +27,20 @@ if command -v pacman >/dev/null 2>&1; then
   done
   if (("${#missing[@]}" > 0)); then
     printf 'Missing WiiLÖVE packages: %s\n' "${missing[*]}" >&2
-    printf 'These packages are required by WiiLÖVE; install them through the devkitPro pacman environment before building.\n' >&2
+    cat >&2 <<'REPO_HELP'
+The archived WiiLÖVE dependency repository is not part of the default devkitPro
+package set. If you choose to use it, add this repository above [dkp-libs] in
+the devkitPro MSYS2 pacman.conf:
+
+[htv-dkp-libs]
+SigLevel = Optional TrustedOnly
+Server = https://raw.githubusercontent.com/HTV04/htv-dkp-libs/main/repo
+
+Then refresh packages with: pacman -Syu
+
+WARNING: these WiiLÖVE packages are archived (2022). Their compatibility with
+the currently installed devkitPPC toolchain must be confirmed by a real build.
+REPO_HELP
     exit 2
   fi
 fi
