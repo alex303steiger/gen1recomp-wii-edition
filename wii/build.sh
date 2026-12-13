@@ -8,6 +8,7 @@ WIILOVE_COMMIT="6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3"
 PATCHES=(
   "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
   "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"
+  "$ROOT/wii/patches/0003-wiilove-libogc-startup-compat.patch"
 )
 
 fail() {
@@ -21,6 +22,7 @@ command -v git >/dev/null 2>&1 || fail "git is required"
 command -v make >/dev/null 2>&1 || fail "GNU make is required"
 command -v zip >/dev/null 2>&1 || fail "zip is required to package the Homebrew Channel app"
 command -v powerpc-eabi-gcc >/dev/null 2>&1 || fail "powerpc-eabi-gcc is not on PATH"
+[[ -s "$DEVKITPRO/libogc/lib/wii/libogc.a" ]] || fail "standard devkitPro libogc archive is missing: $DEVKITPRO/libogc/lib/wii/libogc.a"
 
 # WiiLÖVE's Makefile depends on these exact packages from htv-dkp-libs.
 if command -v pacman >/dev/null 2>&1; then
