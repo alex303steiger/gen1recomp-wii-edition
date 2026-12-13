@@ -255,6 +255,17 @@ jobs:
             }
             trap cleanup EXIT
             sleep 35
+            echo "===== Dolphin process diagnostics ====="
+            ps -eo pid,ppid,pgid,stat,args | grep -E "[d]olphin|[D]olphin" || true
+            echo "===== Visible X11 windows ====="
+            xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r id; do
+              xdotool getwindowname "$id" 2>/dev/null | sed "s/^/window $id: /" || true
+              xdotool getwindowgeometry --shell "$id" 2>/dev/null || true
+            done
+            echo "===== X11 window tree ====="
+            xwininfo -root -tree 2>&1 | tail -80 || true
+            echo "===== Dolphin log before capture ====="
+            cat "$RUNNER_TEMP/dolphin.log" || true
             if ! kill -0 "$emulator_pid" 2>/dev/null; then
               wait "$emulator_pid" || true
               cat "$RUNNER_TEMP/dolphin.log"
