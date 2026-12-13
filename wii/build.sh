@@ -8,7 +8,6 @@ WIILOVE_COMMIT="6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3"
 PATCHES=(
   "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
   "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"
-  "$ROOT/wii/patches/0003-wiilove-libogc-startup-compat.patch"
 )
 
 fail() {
@@ -67,6 +66,16 @@ for patch in "${PATCHES[@]}"; do
   git -C "$WIILOVE_DIR" apply --check "$patch" || fail "runtime patch does not apply cleanly: $patch"
   git -C "$WIILOVE_DIR" apply "$patch"
 done
+
+# The archived libogc-mod supplies WiiLÖVE's legacy APIs (including
+# AESND_AllocateVoice), but not the current devkitPPC CRT entry/linker symbols.
+# Add stock libogc after the custom archive so only missing startup symbols
+# are drawn from it.
+if ! grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile"; then
+  sed -i '/^[[:space:]]*-lbte -logc -lm$/a\
+			$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile"
+fi
+grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' "$WIILOVE_DIR/Makefile" || fail "could not add standard libogc startup archive"
 
 printf '\nBuilding pinned WiiLÖVE runtime...\n'
 make -C "$WIILOVE_DIR" WIILOVE_BUILD=debug WIILOVE_MODE=debug
