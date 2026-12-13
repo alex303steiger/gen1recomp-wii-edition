@@ -122,12 +122,15 @@ mkdir -p "$APP_DIR/data" "$APP_DIR/save"
 # Dolphin otherwise treats some directly launched Wii homebrew DOLs as GameCube
 # executables. Keep the canonical Wii-mode marker in the executable text.
 python3 - "$DOL" <<'PY'
-import pathlib, sys
+import pathlib, struct, sys
 image = pathlib.Path(sys.argv[1]).read_bytes()
 marker = bytes.fromhex("7c13fba6")
-if marker not in image:
-    raise SystemExit("Wii DOL is missing Dolphin's Wii-mode marker (0x7c13fba6)")
-print("Verified Dolphin Wii-mode marker in DOL text.")
+text_offsets = struct.unpack_from(">7I", image, 0x00)
+text_sizes = struct.unpack_from(">7I", image, 0x90)
+if not any(size and marker in image[offset:offset + size]
+           for offset, size in zip(text_offsets, text_sizes)):
+    raise SystemExit("Wii DOL text sections are missing Dolphin's Wii-mode marker (0x7c13fba6)")
+print("Verified Dolphin Wii-mode marker inside a loaded DOL text section.")
 PY
 
 cp "$DOL" "$APP_DIR/boot.dol"
