@@ -15,7 +15,11 @@ The initial Wii integration in this branch is deliberately narrow:
 - identify WiiLÖVE as the Wii platform;
 - alias the existing image-loader name to WiiLÖVE's texture loader;
 - translate Wii Remote, Nunchuk C/Z and Classic Controller digital input
-  into the engine's existing keyboard callback path.
+  into the engine's existing keyboard callback path;
+- route the Wii Remote HOME event through the application's orderly quit path;
+- normalize LÖVE's 0–1 color channels to WiiLÖVE's 0–255 GRRLIB channels; and
+- extend WiiLÖVE's filesystem API for file metadata, directory enumeration,
+  directory creation, deletion, save paths and binary-safe writes.
 
 This does not yet make Gen1Recomp boot or play on Wii.
 
@@ -38,9 +42,10 @@ A complete port still needs tested implementations or replacements for:
 2. **Audio:** Gen1Recomp's ChipAudio uses LÖVE SoundData and QueueableSource
    semantics, streaming PCM and worker channels. WiiLÖVE's source API is
    file-based and does not implement that queue/data/thread interface.
-3. **Filesystem/import:** generated cache writing, directory creation/listing,
-   cache mounting/overlays, save paths, SHA-1 and compression/decompression
-   must be adapted to FAT on SD/USB without relying on PhysFS or desktop FFI.
+3. **Filesystem/import:** the tracked runtime patch covers basic save/data
+   reads and writes, metadata, directory listing/creation and deletion. Cache
+   mounting/overlays, streaming file handles, SHA-1 and compression/decompression
+   still need verified Wii implementations on FAT-backed SD/USB storage.
 4. **Lua runtime:** verify all LuaJIT FFI declarations and libraries on the
    Wii PowerPC build; replace unavailable native modules.
 5. **Input/system:** add lifecycle handling, HOME exit behavior, tested
