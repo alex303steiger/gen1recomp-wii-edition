@@ -120,6 +120,38 @@ jobs:
           sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           sudo flatpak install --system --noninteractive flathub org.DolphinEmu.dolphin-emu
           xvfb-run -a flatpak run org.DolphinEmu.dolphin-emu --version
+      - name: Compare linked ELF startup in Dolphin
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          ELF="$GITHUB_WORKSPACE/build/wii/wiilove/bin/wiilove.elf"
+          test -s "$ELF"
+          mkdir -p "$RUNNER_TEMP/elf-user/Config"
+          cat > "$RUNNER_TEMP/elf-user/Config/Dolphin.ini" <<'DOLPHININI'
+          [Analytics]
+          Enabled = False
+          PermissionAsked = True
+          DOLPHININI
+          export ELF RUNNER_TEMP
+          xvfb-run -a bash -c '
+            flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
+              --user="$RUNNER_TEMP/elf-user" --batch \
+              --video_backend="Software Renderer" --exec="$ELF" \
+              > "$RUNNER_TEMP/elf-dolphin.log" 2>&1 &
+            emulator_pid=$!
+            sleep 10
+            import -window root "$RUNNER_TEMP/elf-dolphin-screen.png" || true
+            kill -INT "$emulator_pid" 2>/dev/null || true
+            sleep 2
+            kill -KILL "$emulator_pid" 2>/dev/null || true
+            wait "$emulator_pid" 2>/dev/null || true
+          '
+          cat "$RUNNER_TEMP/elf-dolphin.log"
+          if [ -s "$RUNNER_TEMP/elf-dolphin-screen.png" ]; then
+            tesseract "$RUNNER_TEMP/elf-dolphin-screen.png" "$RUNNER_TEMP/elf-dolphin-screen" 2>/dev/null || true
+            cat "$RUNNER_TEMP/elf-dolphin-screen.txt" || true
+          fi
       - name: Execute DOL in Dolphin and verify startup display
         shell: bash
         run: |
@@ -192,6 +224,9 @@ jobs:
           name: gen1recomp-dolphin-boot-evidence
           if-no-files-found: warn
           path: |
+            ${{ runner.temp }}/elf-dolphin.log
+            ${{ runner.temp }}/elf-dolphin-screen.png
+            ${{ runner.temp }}/elf-dolphin-screen.txt
             ${{ runner.temp }}/dolphin.log
             ${{ runner.temp }}/dolphin-screen.png
             ${{ runner.temp }}/dolphin-screen.txt
