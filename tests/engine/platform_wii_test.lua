@@ -184,7 +184,7 @@ eq(held.up, true, "Wiimote D-pad maps to movement")
 eq(held.z, true, "Wiimote A maps to game A")
 eq(held.q, true, "Nunchuk C maps to L")
 eq(held.kpenter, true, "Wii Remote Plus maps to Start, not A")
-eq(held.return, nil, "Wii Remote Plus does not trigger A")
+eq(held["return"], nil, "Wii Remote Plus does not trigger A")
 eq(held.right, true, "Classic Controller maps digital D-pad")
 _G.love.wiimote.isConnected = function(id) return id == 1 end
 _G.love.wiimote.isDown = function(id, button) return id == 1 and button == "a" end
