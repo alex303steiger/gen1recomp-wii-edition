@@ -5,6 +5,10 @@
 local WiiCompat = {}
 local installedOnWii = false
 
+function WiiCompat.isWii()
+  return installedOnWii
+end
+
 function WiiCompat.install()
   local system = love and love.system
   if not system or type(system.getConsole) ~= "function" then return false end
@@ -60,6 +64,23 @@ function WiiCompat.install()
   wrapColor("setColor")
   wrapColor("setBackgroundColor")
   wrapColor("clear")
+
+  -- Gen1Recomp's native renderer is canvas-based, while WiiLÖVE only exposes
+  -- immediate GRRLIB drawing. On Wii, keep the original 160x144 game-space
+  -- coordinates and map them to a centred, integer 3x viewport on 640x480.
+  -- Renderer.lua's Wii path draws directly to the EFB and never composites
+  -- canvases, so this transform is the actual display scale, not a fake
+  -- canvas implementation.
+  if graphics and type(graphics.origin) == "function"
+      and type(graphics.translate) == "function"
+      and type(graphics.scale) == "function" then
+    local originalOrigin = graphics.origin
+    graphics.origin = function(...)
+      originalOrigin(...)
+      graphics.translate(80 / 3, 8)
+      graphics.scale(3, 3)
+    end
+  end
 
   -- WiiLÖVE sends HOME as a separate event. Queue the ordinary quit event
   -- so the application's love.quit callback can perform its cleanup.
