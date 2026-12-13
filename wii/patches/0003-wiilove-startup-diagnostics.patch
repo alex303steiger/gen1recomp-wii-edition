@@ -195,8 +195,6 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +
 +// Data
 +#include "boot_lua.h"
-+// Dolphin needs this Wii-mode marker in a directly booted homebrew DOL.
-+asm(".pushsection .text\n\t.long 0x7c13fba6\n\t.popsection");
 +
 +static void showStartupStatus(const char *message) {
 +	static bool initialized = false;
@@ -226,7 +224,7 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +	return executablePath.substr(0, separator + 1) + "startup.log";
 +}
 +
-+int main(int argc, char **argv) {
++int main(int argc, char **argv) { asm volatile("b 1f\\n\\t.long 0x7c13fba6\\n1:" ::: "memory");
 +	showStartupStatus("Application entry reached.\nMounting SD card...");
 +	love::filesystem::setStartupLogPath(getStartupLogPath(argc, argv));
 +	if (!fatInitDefault()) {
