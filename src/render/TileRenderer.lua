@@ -7,6 +7,8 @@ local PaletteFX = require("src.render.PaletteFX")
 local AtlasBake = require("src.render.AtlasBake")
 local AtlasPrefetch = require("src.render.AtlasPrefetch")
 
+local WiiCompat = require("src.platform.WiiCompat")
+
 local TileRenderer = {}
 TileRenderer.__index = TileRenderer
 
@@ -700,6 +702,12 @@ end
 -- solid clear; "water" keeps the live hshift textures instead of a bake.
 function TileRenderer:ensureBorderFill()
   local block = borderBlockFor(self.map)
+  if WiiCompat.isWii() then
+    -- GRRLIB has no Canvas/image-data compositor. The direct path leaves
+    -- off-map voids black and draws map tiles individually below.
+    self.borderFillMode = block == false and "black" or "direct"
+    return
+  end
   local mode = block == false and "black"
               or ((self.map.def.tileset == "OVERWORLD")
                   and (TileRenderer.voidFill or "trees")
@@ -727,6 +735,12 @@ end
 -- meshes seamlessly with the ring batch)
 function TileRenderer:drawBorderFill(camX, camY, vw, vh)
   self:ensureBorderFill()
+  if WiiCompat.isWii() then
+    love.graphics.setColor(0, 0, 0, 255)
+    love.graphics.rectangle("fill", 0, 0, vw, vh)
+    love.graphics.setColor(255, 255, 255, 255)
+    return
+  end
   if self.borderFillMode == "black" then
     love.graphics.setColor(0, 0, 0, 1)
     love.graphics.rectangle("fill", 0, 0, vw, vh)
@@ -881,7 +895,8 @@ end
 function TileRenderer:drawStrip(x0, y0, x1, y1, camX, camY)
   -- the RED++ path is pre-keyed; the white test would be a no-op there at
   -- best, and a false hit on some other group's near-white color 0 at worst
-  local shader = not self.gbcCtx and getColor0KeyShader() or nil
+  local shader = not WiiCompat.isWii()
+    and not self.gbcCtx and getColor0KeyShader() or nil
   if shader then love.graphics.setShader(shader) end
   self:drawStripRaw(x0, y0, x1, y1, camX, camY)
   if shader then love.graphics.setShader() end
@@ -966,6 +981,34 @@ end
 
 -- draw the static tile window, then its animated overdraw, at the camera offset
 function TileRenderer:drawWindow(camX, camY, vw, vh)
+  if WiiCompat.isWii() then
+    -- WiiLÖVE has no SpriteBatch. Draw only the visible 8x8 cells directly
+    -- through GRRLIB; the view is 160x144 so this remains a bounded workload.
+    local W, H = self.bodyTilesW, self.bodyTilesH
+    vw, vh = vw or W * 8, vh or H * 8
+    local tx0 = math.min(W, math.max(0, math.floor(camX / 8)))
+    local ty0 = math.min(H, math.max(0, math.floor(camY / 8)))
+    local tx1 = math.max(0, math.min(W, math.floor((camX + vw) / 8) + 1))
+    local ty1 = math.max(0, math.min(H, math.floor((camY + vh) / 8) + 1))
+    local map = self.map
+    local aliasMap = self.aliasMap
+    local offsetX, offsetY = -math.floor(camX), -math.floor(camY)
+    for ty = ty0, ty1 - 1 do
+      local by, ty4 = math.floor(ty / 4), ty % 4
+      for tx = tx0, tx1 - 1 do
+        local blockId = map:blockAt(math.floor(tx / 4), by)
+        local block = map.tileset.blocks[blockId + 1]
+        if block then
+          local ci = ty4 * 4 + (tx % 4)
+          local tile = block[ci + 1]
+          local remap = aliasMap and aliasMap[blockId]
+          if remap and remap[ci] then tile = remap[ci] end
+          self:drawTile(tile, tx * 8 + offsetX, ty * 8 + offsetY)
+        end
+      end
+    end
+    return
+  end
   self:ensureWindow(camX, camY, vw, vh)
   if self.winBatch then
     love.graphics.draw(self.winBatch, -math.floor(camX), -math.floor(camY))
