@@ -29,6 +29,10 @@ and tested on an original Wii.
 `patches/0001-wiilove-filesystem-api.patch` adds the filesystem calls required
 by Gen1Recomp's importer and save/cache code: metadata, directory listing,
 directory creation, removal, save/source paths and binary-safe writes.
-The source-check workflow verifies that the patch applies to the pinned
-upstream WiiLÖVE source. A native PowerPC compile is a separate validation
+The source-check workflow verifies that all patches apply to the pinned
+upstream WiiLÖVE source. The startup patch links the custom `libogc-mod` archive
+first (for WiiLÖVE's modified APIs), then the standard devkitPro `libogc.a`
+archive to provide the CRT entry point and linker-script symbols missing from
+the archived custom package. The custom AESND archive remains selected for
+WiiLÖVE's `AESND_AllocateVoice` API. A native PowerPC compile is a separate validation
 step and is not claimed by the source-check workflow.
