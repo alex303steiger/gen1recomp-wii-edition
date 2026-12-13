@@ -15,9 +15,10 @@ bash wii/build.sh
 ```
 
 The script pins WiiLÖVE to commit
-`6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3`, applies the tracked patch, builds
-the runtime DOL, and packages the Gen1Recomp Lua source/data under
-`dist/wii/apps/Gen1Recomp`.
+`6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3`, applies the tracked patches,
+adds the legacy libogc-mod linker memory symbols without mixing in a second
+libogc CRT, builds the runtime DOL, and packages the Gen1Recomp Lua source/data
+under `dist/wii/apps/Gen1Recomp`.
 
 The generated ZIP is explicitly a development artifact. It is not a release
 candidate and must not be distributed as a working port until the renderer,
@@ -30,9 +31,11 @@ and tested on an original Wii.
 by Gen1Recomp's importer and save/cache code: metadata, directory listing,
 directory creation, removal, save/source paths and binary-safe writes.
 The source-check workflow verifies that all patches apply to the pinned
-upstream WiiLÖVE source. The build script links the custom `libogc-mod` archive first (for WiiLÖVE's
-modified APIs), then appends the standard devkitPro `libogc.a` archive to
-provide CRT entry-point and linker-script symbols missing from the archived
-custom package. The custom AESND archive remains selected for
-WiiLÖVE's `AESND_AllocateVoice` API. A native PowerPC compile is a separate validation
-step and is not claimed by the source-check workflow.
+upstream WiiLÖVE source. The build script keeps the custom `libogc-mod` archive set (including
+WiiLÖVE's modified APIs and AESND implementation). It defines the legacy
+stack, interrupt-stack, GX-register and heap symbols from the devkitPPC Wii
+linker layout on the final link command. It deliberately does not append the
+stock `libogc.a`, because that archive contributes a second CRT and newlib
+syscall implementation which conflict with `libogc-mod`. The source-check
+workflow validates this generated linker configuration; it does not claim a
+native PowerPC compile or Wii hardware test.
