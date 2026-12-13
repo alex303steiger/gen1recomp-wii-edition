@@ -217,7 +217,7 @@ jobs:
           mcopy -s -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" "$RUNNER_TEMP/sd-staging/apps" ::/
           # Dolphin's SD image is selected by General.WiiSDCardPath. Enabling
           # Core.WiiSDCard alone does not point Dolphin at our generated image.
-          printf '\\n[General]\\nWiiSDCardPath = %s\\n' "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" >> "$RUNNER_TEMP/dolphin-user/Config/Dolphin.ini"
+          printf '\n[General]\nWiiSDCardPath = %s\n' "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" >> "$RUNNER_TEMP/dolphin-user/Config/Dolphin.ini"
           echo "===== Emulated SD card contents ====="
           mdir -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ::/apps/Gen1Recomp
           DOLPHIN_BIN="$(command -v dolphin-emu)"
