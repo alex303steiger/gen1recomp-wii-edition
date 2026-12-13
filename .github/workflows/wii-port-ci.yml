@@ -23,8 +23,8 @@ jobs:
             git -C /tmp/wiilove apply --check "$patch"
             git -C /tmp/wiilove apply "$patch"
           done
-          sed -i '/^[[:space:]]*-lbte -logc -lm$/a\\
-          $(DEVKITPRO)/libogc/lib/wii/libogc.a' /tmp/wiilove/Makefile
+          awk '{ print; if ($0 ~ /^[[:space:]]*-lbte -logc -lm$/) print "\\t\\t\\t$(DEVKITPRO)/libogc/lib/wii/libogc.a" }' /tmp/wiilove/Makefile > /tmp/wiilove/Makefile.wii
+          mv /tmp/wiilove/Makefile.wii /tmp/wiilove/Makefile
           grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' /tmp/wiilove/Makefile
       - name: Install LuaJIT
         run: |
