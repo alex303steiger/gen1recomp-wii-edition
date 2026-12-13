@@ -1715,6 +1715,17 @@ function love.textinput(text)
   end
 end
 
+-- WiiLÖVE reports the Wii Remote HOME button as a separate event.
+-- Convert it into the normal quit event so love.quit() performs the app's
+-- orderly shutdown and returns control to the Homebrew Channel.
+if IS_WII then
+  function love.homepressed()
+    if love.event and type(love.event.quit) == "function" then
+      love.event.quit()
+    end
+  end
+end
+
 function love.quit()
   if launcherSplash then launcherSplash:release(); launcherSplash = nil end
   if Importer and Importer._themeVideo then
