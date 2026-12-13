@@ -31,8 +31,8 @@ and tested on an original Wii.
 by Gen1Recomp's importer and save/cache code: metadata, directory listing,
 directory creation, removal, save/source paths and binary-safe writes.
 The source-check workflow verifies that all patches apply to the pinned
-upstream WiiLÖVE source. The build script keeps the custom `libogc-mod` archive set (including
-WiiLÖVE's modified APIs and AESND implementation). It defines the legacy
+upstream WiiLÖVE source. The build script keeps the custom `libogc-mod`
+archive set (including WiiLÖVE's modified APIs and AESND implementation). It defines the legacy
 stack, interrupt-stack, GX-register and heap symbols from the devkitPPC Wii
 linker layout on the final link command. It deliberately does not append the
 stock `libogc.a`, because that archive contributes a second CRT and newlib
