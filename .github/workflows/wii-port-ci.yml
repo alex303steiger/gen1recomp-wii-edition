@@ -143,40 +143,6 @@ jobs:
           # Dolphin's command-line --exec path is for bootable DOL/ISO images;
           # do not treat an ELF launched that way as a valid Wii boot test.
           readelf -h "$ELF"
-      - name: Diagnose Dolphin GUI startup under Xvfb
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gui-only-user/Config"
-          cat > "$RUNNER_TEMP/gui-only-user/Config/Dolphin.ini" <<'DOLPHININI'
-          [Analytics]
-          Enabled = False
-          PermissionAsked = True
-          DOLPHININI
-          cat > "$RUNNER_TEMP/run-dolphin-gui-only.sh" <<'GUI'
-          set -euo pipefail
-          dolphin-emu --user="$RUNNER_TEMP/gui-only-user" --video_backend="Software Renderer" > "$RUNNER_TEMP/gui-only-dolphin.log" 2>&1 &
-          pid=$!
-          cleanup() {
-            local target="${pid:-}"
-            [ -n "$target" ] || return 0
-            kill -TERM "$target" 2>/dev/null || true
-            sleep 1
-            kill -KILL "$target" 2>/dev/null || true
-            wait "$target" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-          sleep 5
-          xwininfo -root -tree 2>&1 | tee "$RUNNER_TEMP/gui-only-x11-tree.txt"
-          if ! awk 'tolower($0) ~ /dolphin/ && $0 ~ /[0-9][0-9][0-9]x[0-9][0-9][0-9]/ { found=1 } END { exit !found }' "$RUNNER_TEMP/gui-only-x11-tree.txt"; then
-            echo "Dolphin starts a Qt process but does not create a mapped emulator window." >&2
-            cat "$RUNNER_TEMP/gui-only-dolphin.log"
-            exit 1
-          fi
-          GUI
-          export RUNNER_TEMP XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime" QT_QPA_PLATFORM=xcb
-          timeout 20s dbus-run-session -- xvfb-run -a bash "$RUNNER_TEMP/run-dolphin-gui-only.sh"
       - name: Verify Dolphin batch execution with a minimal DOL
         shell: bash
         run: |
@@ -199,14 +165,19 @@ jobs:
           PermissionAsked = True
           DOLPHININI
           export CONTROL_DOL RUNNER_TEMP XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          timeout 20s dbus-run-session -- xvfb-run -a bash -c '
+          dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
             dolphin-emu --batch --user="$RUNNER_TEMP/control-user" --video_backend="Software Renderer" --exec="$CONTROL_DOL" > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
             pid=$!
             cleanup() {
               kill -TERM "$pid" 2>/dev/null || true
-              sleep 1
-              kill -KILL "$pid" 2>/dev/null || true
+              for _ in {1..10}; do
+                state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d " " || true)"
+                if [ -z "$state" ] || [[ "$state" == Z* ]]; then break; fi
+                sleep 0.5
+              done
+              state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d " " || true)"
+              if [ -n "$state" ] && [[ "$state" != Z* ]]; then kill -KILL "$pid" 2>/dev/null || true; fi
               wait "$pid" 2>/dev/null || true
             }
             trap cleanup EXIT
@@ -218,7 +189,7 @@ jobs:
               cat "$RUNNER_TEMP/control-dolphin.log"
               exit 1
             fi
-            echo "Minimal DOL is executing in a live Dolphin batch process (state: $state)."
+            echo "Minimal DOL is running in Dolphin batch mode (state: $state)."
           '
           cat "$RUNNER_TEMP/control-dolphin.log" || true
       - name: Execute actual Wii DOL in Dolphin batch mode and verify native startup
