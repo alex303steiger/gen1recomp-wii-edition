@@ -130,6 +130,51 @@ jobs:
           # Dolphin's command-line --exec path is for bootable DOL/ISO images;
           # do not treat an ELF launched that way as a valid Wii boot test.
           readelf -h "$ELF"
+      - name: Verify Dolphin can boot a minimal DOL
+        shell: bash
+        run: |
+          set -euo pipefail
+          CONTROL_DOL="$RUNNER_TEMP/dolphin-control.dol"
+          python3 - "$CONTROL_DOL" <<'PY'
+          import struct, sys
+          path = sys.argv[1]
+          header = bytearray(0x100)
+          struct.pack_into(">I", header, 0x00, 0x100)       # text section 0 file offset
+          struct.pack_into(">I", header, 0x48, 0x80003400)  # text section 0 load address
+          struct.pack_into(">I", header, 0x90, 4)          # one PPC branch instruction
+          struct.pack_into(">I", header, 0xE0, 0x80003400) # DOL entry point
+          # 'b .' loops forever. A valid DOL loader must execute it without a CPU exception.
+          open(path, "wb").write(header + struct.pack(">I", 0x48000000))
+          PY
+          mkdir -p "$RUNNER_TEMP/control-user/Config"
+          cat > "$RUNNER_TEMP/control-user/Config/Dolphin.ini" <<'DOLPHININI'
+          [Analytics]
+          Enabled = False
+          PermissionAsked = True
+          DOLPHININI
+          export CONTROL_DOL RUNNER_TEMP
+          xvfb-run -a bash -c '
+            set -euo pipefail
+            setsid flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
+              --user="$RUNNER_TEMP/control-user" --batch \
+              --video_backend="Software Renderer" --exec="$CONTROL_DOL" \
+              > "$RUNNER_TEMP/control-dolphin.log" 2>&1 &
+            emulator_pid=$!
+            sleep 5
+            import -window root "$RUNNER_TEMP/control-dolphin-screen.png"
+            kill -TERM -- "-$emulator_pid" 2>/dev/null || true
+            sleep 1
+            kill -KILL -- "-$emulator_pid" 2>/dev/null || true
+            wait "$emulator_pid" 2>/dev/null || true
+          '
+          test -s "$RUNNER_TEMP/control-dolphin-screen.png"
+          tesseract "$RUNNER_TEMP/control-dolphin-screen.png" "$RUNNER_TEMP/control-dolphin-screen" 2>/dev/null || true
+          cat "$RUNNER_TEMP/control-dolphin-screen.txt" || true
+          if grep -Eiq "Unknown instruction|An error occurred" "$RUNNER_TEMP/control-dolphin-screen.txt"; then
+            echo "Dolphin could not execute the minimal DOL control image." >&2
+            exit 1
+          fi
+          echo "Dolphin executed the minimal DOL without a CPU exception."
       - name: Execute DOL in Dolphin and verify startup display
         shell: bash
         run: |
@@ -236,6 +281,9 @@ jobs:
             ${{ runner.temp }}/elf-dolphin.log
             ${{ runner.temp }}/elf-dolphin-screen.png
             ${{ runner.temp }}/elf-dolphin-screen.txt
+            ${{ runner.temp }}/control-dolphin.log
+            ${{ runner.temp }}/control-dolphin-screen.png
+            ${{ runner.temp }}/control-dolphin-screen.txt
             ${{ runner.temp }}/dolphin.log
             ${{ runner.temp }}/dolphin-screen.png
             ${{ runner.temp }}/dolphin-screen.txt
