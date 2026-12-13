@@ -170,11 +170,11 @@ jobs:
           test -s "$RUNNER_TEMP/control-dolphin-screen.png"
           tesseract "$RUNNER_TEMP/control-dolphin-screen.png" "$RUNNER_TEMP/control-dolphin-screen" 2>/dev/null || true
           cat "$RUNNER_TEMP/control-dolphin-screen.txt" || true
-          if grep -Eiq "Unknown instruction|An error occurred" "$RUNNER_TEMP/control-dolphin-screen.txt"; then
+          if grep -Eiq "Unknown instruction|An error occurred|Failed to init core|Failed to initialize core|HLE boot failed" "$RUNNER_TEMP/control-dolphin-screen.txt"; then
             echo "Dolphin could not execute the minimal DOL control image." >&2
             exit 1
           fi
-          echo "Dolphin executed the minimal DOL without a CPU exception."
+          echo "Dolphin executed the minimal DOL without a CPU exception or core-initialization failure."
       - name: Execute DOL in Dolphin and verify startup display
         shell: bash
         run: |
