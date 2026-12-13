@@ -112,7 +112,7 @@ ENTRY_VALUE=$((ENTRY_HEX))
 START_VALUE=$((16#$START_HEX))
 (( ENTRY_VALUE == START_VALUE )) || fail "ELF entry point $ENTRY_HEX does not match libogc-mod CRT _start 0x$START_HEX"
 
-printf 'Verified Wii startup entry: _start at 0x%s\\n' "$START_HEX"
+printf 'Verified Wii startup entry: _start at 0x%s\n' "$START_HEX"
 
 APP_DIR="$ROOT/dist/wii/apps/Gen1Recomp"
 rm -rf "$APP_DIR"
