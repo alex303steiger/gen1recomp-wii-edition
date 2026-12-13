@@ -20,7 +20,7 @@ jobs:
           git clone https://github.com/HTV04/wiilove.git /tmp/wiilove
           git -C /tmp/wiilove fetch --depth 1 origin 6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3
           git -C /tmp/wiilove checkout --detach 6b1d7e73959ef11fa8fc0df2e878ff8576acb0f3
-          for patch in "$GITHUB_WORKSPACE"/wii/patches/000[123]-*.patch; do
+          for patch in "$GITHUB_WORKSPACE"/wii/patches/000[0-9]-*.patch; do
             git -C /tmp/wiilove apply --check "$patch"
             git -C /tmp/wiilove apply "$patch"
           done
