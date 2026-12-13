@@ -113,7 +113,7 @@ jobs:
       - name: Install Dolphin and virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak xvfb imagemagick tesseract-ocr
+          sudo apt-get install -y flatpak xvfb imagemagick tesseract-ocr dosfstools mtools unzip
           sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           sudo flatpak install --system --noninteractive flathub org.DolphinEmu.dolphin-emu
           flatpak run org.DolphinEmu.dolphin-emu --version
@@ -123,12 +123,17 @@ jobs:
           set -euo pipefail
           DOL="$GITHUB_WORKSPACE/dist/wii/apps/Gen1Recomp/boot.dol"
           test -s "$DOL"
-          mkdir -p "$RUNNER_TEMP/dolphin-user"
+          mkdir -p "$RUNNER_TEMP/dolphin-user/Wii" "$RUNNER_TEMP/sd-staging"
+          unzip -q "$GITHUB_WORKSPACE/dist/gen1recomp-wii-homebrew-dev.zip" -d "$RUNNER_TEMP/sd-staging"
+          truncate -s 512M "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
+          mkfs.vfat -F 32 -n GEN1RECOMP "$RUNNER_TEMP/dolphin-user/Wii/sd.raw"
+          mcopy -s -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" "$RUNNER_TEMP/sd-staging/apps" ::/
           export DOL RUNNER_TEMP
           xvfb-run -a bash -c '
             set -euo pipefail
             flatpak run --filesystem=host org.DolphinEmu.dolphin-emu \
               --user="$RUNNER_TEMP/dolphin-user" --batch \
+              --config=Core.WiiSDCard=true \
               --video_backend="Software Renderer" --exec="$DOL" \
               > "$RUNNER_TEMP/dolphin.log" 2>&1 &
             emulator_pid=$!
@@ -151,6 +156,12 @@ jobs:
           tesseract "$RUNNER_TEMP/dolphin-screen.png" "$RUNNER_TEMP/dolphin-screen" 2>/dev/null
           cat "$RUNNER_TEMP/dolphin-screen.txt"
           grep -Eiq "Gen1Recomp Wii startup|Gen1Recomp" "$RUNNER_TEMP/dolphin-screen.txt"
+          if [ -f "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ]; then
+            mcopy -i "$RUNNER_TEMP/dolphin-user/Wii/sd.raw" ::/apps/Gen1Recomp/startup.log "$RUNNER_TEMP/startup.log" || true
+          fi
+          if [ -s "$RUNNER_TEMP/startup.log" ]; then
+            cat "$RUNNER_TEMP/startup.log"
+          fi
       - name: Upload Dolphin boot evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -161,3 +172,4 @@ jobs:
             ${{ runner.temp }}/dolphin.log
             ${{ runner.temp }}/dolphin-screen.png
             ${{ runner.temp }}/dolphin-screen.txt
+            ${{ runner.temp }}/startup.log
