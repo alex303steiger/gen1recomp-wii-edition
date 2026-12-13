@@ -83,7 +83,9 @@ jobs:
           Server = https://raw.githubusercontent.com/HTV04/htv-dkp-libs/main/repo
           PACMAN
           dkp-pacman --config=/tmp/htv-pacman.conf -Sy --noconfirm
-          dkp-pacman --config=/tmp/htv-pacman.conf -S --needed --noconfirm ppc-freetype libfat-mod-ogc libogc-mod wii-audiogc wii-grrlib-mod wii-luajit
+          dkp-pacman --config=/tmp/htv-pacman.conf -S --needed --noconfirm libfat-mod-ogc libogc-mod wii-audiogc wii-grrlib-mod wii-luajit
+          # Use the same pre-Brotli FreeType version validated in the Windows/MSYS build.
+          dkp-pacman --config=/tmp/htv-pacman.conf -S --noconfirm ppc-freetype
           powerpc-eabi-gcc --version
           dkp-pacman --config=/tmp/htv-pacman.conf -Q libfat-mod-ogc libogc-mod ppc-freetype wii-audiogc wii-grrlib-mod wii-luajit
       - name: Build and validate Wii Homebrew Channel package
