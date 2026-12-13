@@ -16,7 +16,7 @@ local REMOTE_KEYS = {
 local NUNCHUK_KEYS = { c = "q", z = "e" }
 local CLASSIC_KEYS = {
   up = "up", down = "down", left = "left", right = "right",
-  a = "z", b = "x", ["+"] = "return", ["-"] = "tab",
+  a = "z", b = "x", ["+"] = "kpenter", ["-"] = "tab",
   x = "q", y = "e", l = "q", zl = "q", r = "e", zr = "e",
 }
 
