@@ -418,7 +418,7 @@ function Renderer:beginFrame(transparent)
   if self.directWii then
     -- The complete Gen1 frame is drawn straight to GRRLIB's EFB. The origin
     -- wrapper applies the centred 3x integer scale for the 160x144 viewport.
-    love.graphics.origin()
+    WiiCompat.applyGameViewport()
     love.graphics.clear(0, 0, 0, 255)
     love.graphics.setColor(255, 255, 255, 255)
     return
@@ -1059,6 +1059,7 @@ function Renderer:endFrame(zones, worldZones, frameOpts)
     self.worldActive, self.uprightActive = false, false
     self.worldOverride = nil
     PaletteFX.setPass(nil)
+    WiiCompat.resetGraphicsTransform()
     love.graphics.setColor(255, 255, 255, 255)
     return {
       width = 640, height = 480, gameX = 80, gameY = 24,
