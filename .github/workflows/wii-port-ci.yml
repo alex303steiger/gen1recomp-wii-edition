@@ -108,6 +108,7 @@ jobs:
     name: Boot the built Wii DOL in Dolphin
     needs: wii-cross-build
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - name: Download exact cross-built DOL
         uses: actions/download-artifact@v4
@@ -121,7 +122,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/xdg-runtime"
           chmod 700 "$RUNNER_TEMP/xdg-runtime"
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          dbus-run-session -- xvfb-run -a dolphin-emu --version
+          timeout 30s dbus-run-session -- xvfb-run -a dolphin-emu --version
       - name: Validate linked ELF metadata
         shell: bash
         run: |
@@ -156,7 +157,7 @@ jobs:
           DOLPHININI
           export CONTROL_DOL RUNNER_TEMP
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          dbus-run-session -- xvfb-run -a bash -c '
+          timeout 25s dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
             dolphin-emu \
               --user="$RUNNER_TEMP/control-user" \
@@ -237,7 +238,7 @@ jobs:
           file "$DOLPHIN_BIN"
           export DOL RUNNER_TEMP DOLPHIN_BIN
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
-          dbus-run-session -- xvfb-run -a bash -c '
+          timeout 70s dbus-run-session -- xvfb-run -a bash -c '
             set -euo pipefail
             "$DOLPHIN_BIN" \
               --user="$RUNNER_TEMP/dolphin-user" \
