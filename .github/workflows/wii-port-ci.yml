@@ -303,8 +303,10 @@ jobs:
           fi
           echo "Capturing Dolphin window $window_id"
           xdotool windowmap "$window_id" || true
-          xdotool windowactivate --sync "$window_id" || true
-          sleep 2
+          # No window manager runs under xvfb-run; --sync activation waits
+          # forever for _NET_ACTIVE_WINDOW. Capture the mapped X11 window
+          # directly instead of requesting window-manager activation.
+          sleep 1
           import -window "$window_id" "$RUNNER_TEMP/dolphin-screen.png"
           DOLPHIN
           export DOL RUNNER_TEMP DOLPHIN_BIN XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
