@@ -1,0 +1,243 @@
+diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem.hpp
+--- a/src/wiilove/modules/filesystem.hpp
++++ b/src/wiilove/modules/filesystem.hpp
+@@ -30,6 +30,8 @@ namespace love {
+ namespace filesystem {
+ 
++void setStartupLogPath(const std::string &path);
++void logStartup(const std::string &message);
+ void init(int argc, char **argv);
+ 
+ std::string getFilePath(const std::string &filename);
+diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem.cpp
+--- a/src/wiilove/modules/filesystem.cpp
++++ b/src/wiilove/modules/filesystem.cpp
+@@ -31,15 +31,38 @@
+ namespace love {
+ namespace filesystem {
+ 
++namespace {
++std::string startupLogPath;
++}
++
++void setStartupLogPath(const std::string &path) {
++	startupLogPath = path;
++}
++
++void logStartup(const std::string &message) {
++	if (startupLogPath.empty()) return;
++
++	// Open and close for every checkpoint so a hard reset does not discard
++	// messages still held in a process-wide stdio buffer.
++	std::ofstream log(startupLogPath.c_str(), std::ios::out | std::ios::app);
++	if (log.is_open()) {
++		log << message << '\n';
++		log.flush();
++	}
++}
++
+ void init(int argc, char **argv) {
+ 	std::string executablePath;
+ 	std::string filesystemPath;
+ 
+-	if (fatInitDefault() == false) {
+-		throw std::runtime_error("Failed to initialize filesystem");
+-	}
+-
+-	if (argc > 0) {
++	logStartup("filesystem: resolving application directory");
++	if (argc > 0 && argv != nullptr && argv[0] != nullptr && argv[0][0] != '\0') {
+ 		executablePath = argv[0];
+-
+-		filesystemPath = executablePath.substr(0, executablePath.find_last_of("/"));
+-	} else {
+-		// This case is interesting, since this means that the executable is not loaded
+-		// with any arguments.
+-		// * We're likely running on Dolphin (directly), because the Homebrew Channel would
+-		//   at least pass the executable path. Potentially same issue with Wii VC injects?
+-		// * We'll default to sd:/wiilove as the filesystem path.
+-
+-		filesystemPath = "sd:/wiilove";
++		const std::size_t separator = executablePath.find_last_of("/\\");
++		if (separator != std::string::npos) {
++			filesystemPath = executablePath.substr(0, separator);
++		}
+ 	}
+ 
++	// The Homebrew Channel normally supplies argv[0], but some launchers do
++	// not. Fall back to this app's actual installed directory, not upstream's
++	// unrelated sd:/wiilove development directory.
++	if (filesystemPath.empty()) filesystemPath = "sd:/apps/Gen1Recomp";
++	logStartup(std::string("filesystem: app directory = ") + filesystemPath);
++
+ 	// Create filesystem directory if it doesn't exist (but it should already) and
+ 	// enter it
+ 	if (!std::filesystem::exists(filesystemPath)) {
+ 		std::filesystem::create_directory(filesystemPath);
+ 	}
+ 	std::filesystem::current_path(filesystemPath);
++	logStartup("filesystem: current directory set");
+ 
+ 	// Create data and save directories if they don't exist (but data should already)
+ 	if (!std::filesystem::exists("data")) {
+ 		std::filesystem::create_directory("data");
+ 	}
+ 	if (!std::filesystem::exists("save")) {
+ 		std::filesystem::create_directory("save");
+ 	}
++	logStartup("filesystem: data and save directories ready");
+ }
+diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
+--- a/src/wiilove/love.cpp
++++ b/src/wiilove/love.cpp
+@@ -42,6 +42,7 @@ namespace love {
+ 
+ void init(lua_State *s, int argc, char **argv) {
++	love::filesystem::logStartup("love: API initialization entered");
+ 	sol::usertype<love::audio::Source> SourceType;
+ 
+ 	sol::usertype<love::graphics::Font> FontType;
+@@ -53,14 +54,25 @@ void init(lua_State *s, int argc, char **argv) {
+ 	sol::state_view lua(s);
+ 
+ 	// Init modules if necessary
+-	love::filesystem::init(argc, argv);
+-
++	(void)argc;
++	(void)argv; // The app filesystem is initialized by main before LuaJIT.
++	love::filesystem::logStartup("module: audio init begin");
+ 	love::audio::init();
++	love::filesystem::logStartup("module: audio init complete");
++	love::filesystem::logStartup("module: graphics init begin");
+ 	love::graphics::init();
++	love::filesystem::logStartup("module: graphics init complete");
++	love::filesystem::logStartup("module: timer init begin");
+ 	love::timer::init();
++	love::filesystem::logStartup("module: timer init complete");
+ 
+ #if !defined(HW_DOL)
++	love::filesystem::logStartup("module: system init begin");
+ 	love::system::init();
++	love::filesystem::logStartup("module: system init complete");
++	love::filesystem::logStartup("module: wiimote init begin");
+ 	love::wiimote::init();
++	love::filesystem::logStartup("module: wiimote init complete");
+ #endif // !HW_DOL
+ 
++	love::filesystem::logStartup("module: event init begin");
+ 	love::event::init();
++	love::filesystem::logStartup("module: event init complete");
+ 
+ 	// Create love module
+ 	lua["love"] = lua.create_table_with(
+@@ -215,6 +227,7 @@ void init(lua_State *s, int argc, char **argv) {
+ 
+ 	// Lua-based API
+ 	lua.require_script("love", std::string(love_lua, love_lua + love_lua_size), false, "WiiLÖVE Lua API", sol::load_mode::text);
++	love::filesystem::logStartup("love: API initialization complete");
+ }
+diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
+--- a/src/wiilove/main.cpp
++++ b/src/wiilove/main.cpp
+@@ -20,26 +20,66 @@
+ 
+ // Libraries
++#include <fat.h>
+ #include <sol/sol.hpp>
++#include <exception>
+ #include <string>
+ 
+ // Modules
+ #include "love.hpp"
++#include "modules/filesystem.hpp"
+ 
+ // Data
+ #include "boot_lua.h"
+ 
++static std::string getStartupLogPath(int argc, char **argv) {
++	const std::string fallback = "sd:/apps/Gen1Recomp/startup.log";
++	if (argc <= 0 || argv == nullptr || argv[0] == nullptr || argv[0][0] == '\0') {
++		return fallback;
++	}
++
++	const std::string executablePath(argv[0]);
++	const std::size_t separator = executablePath.find_last_of("/\\");
++	if (separator == std::string::npos) return fallback;
++	return executablePath.substr(0, separator + 1) + "startup.log";
++}
++
+ int main(int argc, char **argv) {
+-	sol::state lua;
++	love::filesystem::setStartupLogPath(getStartupLogPath(argc, argv));
++	if (!fatInitDefault()) {
++		// FAT is not mounted, so an SD-card log cannot be written yet.
++		return 1;
++	}
++	love::filesystem::logStartup("00: main entered; SD filesystem mounted");
+ 
+-	// Init Lua state with default libraries
+-	lua.open_libraries(
+-		sol::lib::base,
+-		sol::lib::package,
+-		sol::lib::string,
+-		sol::lib::os,
+-		sol::lib::math,
+-		sol::lib::table,
+-		sol::lib::debug,
+-		sol::lib::bit32,
+-		sol::lib::io,
+-		sol::lib::ffi,
+-		sol::lib::jit
+-	);
++	try {
++		// Mount and enter the app directory before allocating the Lua runtime.
++		love::filesystem::init(argc, argv);
++		love::filesystem::logStartup("01: app filesystem initialized");
+ 
+-	// Init WiiLÖVE API
+-	love::init(lua, argc, argv);
++		sol::state lua;
++		love::filesystem::logStartup("02: Lua state constructed");
+ 
+-	// Start!
+-	lua.script(std::string(boot_lua, boot_lua + boot_lua_size), "WiiLÖVE Boot", sol::load_mode::text);
++		// Init Lua state with default libraries
++		lua.open_libraries(
++			sol::lib::base,
++			sol::lib::package,
++			sol::lib::string,
++			sol::lib::os,
++			sol::lib::math,
++			sol::lib::table,
++			sol::lib::debug,
++			sol::lib::bit32,
++			sol::lib::io,
++			sol::lib::ffi,
++			sol::lib::jit
++		);
++		love::filesystem::logStartup("03: Lua standard libraries opened");
+ 
+-	// Quit
+-	love::quit();
++		// Init WiiLÖVE API
++		love::init(lua, argc, argv);
++		love::filesystem::logStartup("04: WiiLÖVE API initialization returned");
++
++		// Start!
++		love::filesystem::logStartup("05: embedded boot script starting");
++		lua.script(std::string(boot_lua, boot_lua + boot_lua_size), "WiiLÖVE Boot", sol::load_mode::text);
++		love::filesystem::logStartup("06: embedded boot script returned");
++
++		// Quit
++		love::quit();
++		love::filesystem::logStartup("07: WiiLÖVE shutdown complete");
++	} catch (const std::exception &error) {
++		love::filesystem::logStartup(std::string("FATAL: C++ exception: ") + error.what());
++		std::exit(1);
++	} catch (...) {
++		love::filesystem::logStartup("FATAL: unknown C++ exception");
++		std::exit(1);
++	}
+ 
+ 	std::exit(0);
+ }
