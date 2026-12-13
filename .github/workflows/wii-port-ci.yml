@@ -116,7 +116,7 @@ jobs:
       - name: Install Dolphin and virtual display
         run: |
           sudo apt-get update
-          sudo apt-get install -y dolphin-emu xvfb imagemagick tesseract-ocr dosfstools mtools unzip libxcb-cursor0 dbus-x11 xdg-utils
+          sudo apt-get install -y dolphin-emu xvfb imagemagick tesseract-ocr dosfstools mtools unzip libxcb-cursor0 dbus-x11 xdg-utils xdotool
           mkdir -p "$RUNNER_TEMP/xdg-runtime"
           chmod 700 "$RUNNER_TEMP/xdg-runtime"
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/xdg-runtime"
@@ -261,7 +261,17 @@ jobs:
               echo "Dolphin exited before the 35-second boot observation window." >&2
               exit 1
             fi
-            import -window root "$RUNNER_TEMP/dolphin-screen.png"
+            window_id="$(xdotool search --onlyvisible --class dolphin-emu | head -n1 || true)"
+            if [ -n "$window_id" ]; then
+              echo "Capturing Dolphin window $window_id"
+              xdotool windowmap "$window_id" || true
+              xdotool windowactivate --sync "$window_id" || true
+              sleep 2
+              import -window "$window_id" "$RUNNER_TEMP/dolphin-screen.png"
+            else
+              echo "Dolphin GUI window not found; capturing X11 root for diagnostics."
+              import -window root "$RUNNER_TEMP/dolphin-screen.png"
+            fi
           '
           cat "$RUNNER_TEMP/dolphin.log"
           test -s "$RUNNER_TEMP/dolphin-screen.png"
