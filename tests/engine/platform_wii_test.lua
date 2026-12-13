@@ -174,7 +174,7 @@ _G.love = {
       if id == 0 then return button == "up" or button == "a" or button == "c" or button == "+" end
       return button == "a"
     end,
-    isClassicDown = function(id, button) return id == 1 and button == "right" end,
+    isClassicDown = function(id, button) return id == 1 and (button == "right" or button == "+") end,
   },
 }
 package.loaded["src.platform.WiiInput"] = nil
