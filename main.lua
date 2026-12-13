@@ -20,12 +20,6 @@ end
 local WiiCompat = require("src.platform.WiiCompat")
 local IS_WII = WiiCompat.install()
 
--- LÖVE 11.x returns an iterator from poll(); WiiLÖVE exposes poll itself
--- as the iterator. Keep both custom event loops on one compatible path.
-local function eventPollIterator()
-  if IS_WII then return love.event.poll end
-  return love.event.poll()
-end
 
 local SwitchDiagnostics = require("src.debug.SwitchDiagnostics")
 
@@ -134,7 +128,7 @@ do
               if fallbackLoop then return fallbackLoop() end
               local drawn, result = pcall(function()
                 love.event.pump()
-                for e, a, b, c, d, touchMouse in eventPollIterator() do
+                for e, a, b, c, d, touchMouse in WiiCompat.eventPollIterator() do
                   if e == "quit" or (e == "keypressed" and a == "escape") then
                     return 1
                   elseif e == "gamepadpressed" and (b == "start" or b == "back") then
@@ -1719,17 +1713,6 @@ function love.textinput(text)
   if Importer then return Importer:textinput(text) end
   if editorMode and EditorApp.textinput then
     return EditorApp.textinput(text)
-  end
-end
-
--- WiiLÖVE reports the Wii Remote HOME button as a separate event.
--- Convert it into the normal quit event so love.quit() performs the app's
--- orderly shutdown and returns control to the Homebrew Channel.
-if IS_WII then
-  function love.homepressed()
-    if love.event and type(love.event.quit) == "function" then
-      love.event.quit()
-    end
   end
 end
 
