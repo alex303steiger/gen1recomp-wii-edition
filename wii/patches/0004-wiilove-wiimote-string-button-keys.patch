@@ -1,0 +1,21 @@
+diff --git a/src/wiilove/modules/wiimote.cpp b/src/wiilove/modules/wiimote.cpp
+--- a/src/wiilove/modules/wiimote.cpp
++++ b/src/wiilove/modules/wiimote.cpp
+@@ -51,7 +51,7 @@ struct Wiimote {
+ 
+ std::vector<Wiimote> wiimotes(4);
+ 
+-std::map<const char *, int> buttonMap = {
++std::map<std::string, int> buttonMap = {
+ 	{"2", WPAD_BUTTON_2},
+ 	{"1", WPAD_BUTTON_1},
+ 	{"b", WPAD_BUTTON_B},
+@@ -68,7 +68,7 @@ std::map<const char *, int> buttonMap = {
+ 	{"c", WPAD_NUNCHUK_BUTTON_C}
+ };
+ 
+-std::map<const char *, int> classicButtonMap = {
++std::map<std::string, int> classicButtonMap = {
+ 	{"up", WPAD_CLASSIC_BUTTON_UP},
+ 	{"left", WPAD_CLASSIC_BUTTON_LEFT},
+ 	{"zr", WPAD_CLASSIC_BUTTON_ZR},
