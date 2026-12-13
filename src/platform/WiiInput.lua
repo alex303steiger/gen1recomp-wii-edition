@@ -10,7 +10,7 @@ local WiiInput = {}
 
 local REMOTE_KEYS = {
   up = "up", down = "down", left = "left", right = "right",
-  a = "z", b = "x", ["+"] = "return", ["-"] = "tab",
+  a = "z", b = "x", ["+"] = "kpenter", ["-"] = "tab",
   ["1"] = "q", ["2"] = "e",
 }
 local NUNCHUK_KEYS = { c = "q", z = "e" }
