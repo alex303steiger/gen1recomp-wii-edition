@@ -7,7 +7,7 @@ local eq = T.eq
 local savedLove = _G.love
 
 local lastColor, lastBackground, lastClear
-local transformCalls = {}
+local transformCalls, drawCalls = {}, {}
 _G.love = {
   system = { getConsole = function() return "Wii" end },
   graphics = {
@@ -16,6 +16,14 @@ _G.love = {
     translate = function(x, y) transformCalls[#transformCalls + 1] = {"translate", x, y} end,
     scale = function(x, y) transformCalls[#transformCalls + 1] = {"scale", x, y} end,
     setCanvas = function() error("Wii direct renderer must not switch canvases") end,
+    newCanvas = function() error("Wii direct renderer must not allocate canvases") end,
+    newShader = function() error("Wii direct renderer must not create shaders") end,
+    newSpriteBatch = function() error("Wii direct renderer must not create sprite batches") end,
+    newQuad = function(...) return {args = {...}} end,
+    draw = function(image, quad, x, y)
+      drawCalls[#drawCalls + 1] = {image = image, quad = quad, x = x, y = y}
+    end,
+    rectangle = function() end,
     setColor = function(...) lastColor = {...} end,
     setBackgroundColor = function(...) lastBackground = {...} end,
     clear = function(...) lastClear = {...} end,
@@ -87,6 +95,41 @@ eq(viewport.scale, 3, "Wii direct frame reports 3x output scale")
 eq(viewport.gameX, 80, "Wii direct frame is horizontally centred")
 eq(viewport.gameY, 24, "Wii direct frame is vertically centred")
 package.loaded["src.render.Renderer"] = nil
+-- Map tiles also need a no-SpriteBatch path: the vanilla WiiLÖVE graphics
+-- module can draw textures/quads but cannot allocate SpriteBatch objects.
+local fakeAtlas = { getDimensions = function() return 32, 32 end }
+package.loaded["src.render.Assets"] = {
+  image = function() return fakeAtlas end,
+  register = function() end,
+}
+package.loaded["src.render.PaletteFX"] = {}
+package.loaded["src.render.AtlasBake"] = {}
+package.loaded["src.render.AtlasPrefetch"] = {}
+package.loaded["src.core.FixedStep"] = { STEP = 1 / 60 }
+package.loaded["src.render.TileRenderer"] = nil
+local TileRenderer = require("src.render.TileRenderer")
+local block = {}
+for i = 1, 16 do block[i] = i - 1 end
+local map = {
+  def = { tileset = "OVERWORLD", width = 2, height = 2 },
+  tileset = { image = "tiles.png", tilesPerRow = 4, blocks = { block } },
+  blockAt = function() return 0 end,
+}
+local tileRenderer = TileRenderer.new(map, nil)
+tileRenderer:drawWindow(0, 0, 16, 16)
+eq(#drawCalls, 9, "Wii draws only visible map tiles directly")
+eq(drawCalls[1].x, 0, "direct tile first column")
+eq(drawCalls[1].y, 0, "direct tile first row")
+eq(drawCalls[2].x, 8, "direct tile advances by one 8px tile")
+eq(drawCalls[4].y, 8, "direct tile advances to next row")
+tileRenderer:drawBorderFill(0, 0, 160, 144)
+eq(lastColor[1], 255, "direct map border restores white drawing color")
+package.loaded["src.render.TileRenderer"] = nil
+package.loaded["src.render.Assets"] = nil
+package.loaded["src.render.PaletteFX"] = nil
+package.loaded["src.render.AtlasBake"] = nil
+package.loaded["src.render.AtlasPrefetch"] = nil
+package.loaded["src.core.FixedStep"] = nil
 package.loaded["src.render.Zoom"] = nil
 package.loaded["src.render.Tilt"] = nil
 package.loaded["src.render.PaletteFX"] = nil
