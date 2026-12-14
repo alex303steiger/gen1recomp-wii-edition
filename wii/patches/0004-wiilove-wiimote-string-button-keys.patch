@@ -3,27 +3,27 @@ diff --git a/src/wiilove/modules/wiimote.cpp b/src/wiilove/modules/wiimote.cpp
 +++ b/src/wiilove/modules/wiimote.cpp
 @@ -51,7 +51,7 @@ struct Wiimote {
  
- std::vector<Wiimote> wiimotes(4);
+ std::vector&lt;Wiimote> wiimotes(4);
  
--std::map<const char *, int> buttonMap = {
-+std::map<std::string, int> buttonMap = {
+-std::map&lt;const char *, int> buttonMap = {
++std::map&lt;std::string, int> buttonMap = {
  	{"2", WPAD_BUTTON_2},
  	{"1", WPAD_BUTTON_1},
  	{"b", WPAD_BUTTON_B},
-@@ -70,4 +70,4 @@ std::map<const char *, int> classicButtonMap = {
--std::map<const char *, int> classicButtonMap = {
-+std::map<std::string, int> classicButtonMap = {
+@@ -70,4 +70,4 @@
+-std::map&lt;const char *, int> classicButtonMap = {
++std::map&lt;std::string, int> classicButtonMap = {
  	{"up", WPAD_CLASSIC_BUTTON_UP},
  	{"left", WPAD_CLASSIC_BUTTON_LEFT},
  	{"zr", WPAD_CLASSIC_BUTTON_ZR},
 diff --git a/data/boot.lua b/data/boot.lua
 --- a/data/boot.lua
 +++ b/data/boot.lua
-@@ -142,7 +142,13 @@
+@@ -142,30 +142,47 @@
  if love.getMode() == "final" then -- Run everything unprotected
  	-- Load main.lua to intialize functions
  	love.filesystem.load("main.lua")()
- 
+
 -	love.run()
 +	-- Modern LÖVE run callbacks execute one frame per call. Older WiiLÖVE
 +	-- implementations keep their own loop and return nil; preserve that path.
@@ -32,18 +32,32 @@ diff --git a/data/boot.lua b/data/boot.lua
 +		local result = frame()
 +		if result ~= nil then break end
 +	end
- 
+
  	return
-@@ -150,1 +156,1 @@
+ else -- Run everything protected
 -	local main, error
 +	local main, error, frame
-@@ -166,6 +172,17 @@
+
+ 	local success
+
+ 	-- Load main.lua to intialize functions
+ 	if not love.filesystem.exists("main.lua") then
+ 		love.errorhandler("Could not find main.lua, no code to run")
+
+ 		return
+ 	end
+ 	main, error = love.filesystem.load("main.lua")
+ 	if not main then
+ 		love.errorhandler(error)
+
+ 		return
+ 	end
  	success = xpcall(main, love.errorhandler)
- 
+
  	if success == true then
 -		success = xpcall(love.run, love.errorhandler)
 +		success, frame = xpcall(love.run, love.errorhandler)
- 	end
++	end
 +
 +	-- Protect each frame separately, just as the original protected call
 +	-- protected the old, internally-looping love.run implementation.
@@ -54,5 +68,5 @@ diff --git a/data/boot.lua b/data/boot.lua
 +			break
 +		end
 +		if result ~= nil then break end
-+	end
+ 	end
  end
