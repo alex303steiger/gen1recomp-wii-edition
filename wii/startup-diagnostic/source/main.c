@@ -2,42 +2,33 @@
  * Minimal original-Wii startup diagnostic for Gen1Recomp.
  *
  * This intentionally does not link WiiLOVE, LuaJIT, GRRLIB, audio, FAT, or
- * game code. A visible message proves that the libogc CRT reached main() and
- * that libogc's low-level video console can initialize on the target Wii.
+ * game code. Its video initialization follows the standard devkitPro/libogc
+ * homebrew example sequence. No STM, IPC, controller, or other service calls
+ * occur before VIDEO_Init().
  */
 
 #include <gccore.h>
 #include <ogc/consol.h>
-#include <ogc/stm.h>
 #include <stdio.h>
-#include <unistd.h>
 
 int main(void)
 {
-	s32 led_result;
 	GXRModeObj *rmode;
-	void *xfb_physical;
 	void *xfb;
 
-	/*
-	 * Non-screen checkpoint: pulse the Wii disc-slot LED before video setup.
-	 * SYS_PreMain initializes the STM subsystem before calling main().
-	 */
-	led_result = STM_SetLedMode(2);
-	usleep(250000);
-	STM_SetLedMode(0);
-	usleep(150000);
-	STM_SetLedMode(2);
-	usleep(250000);
-	STM_SetLedMode(0);
-
+	/* Keep this as the first subsystem operation in main(). */
 	VIDEO_Init();
+
+	/* Obtain the preferred mode and allocate an uncached framebuffer. */
 	rmode = VIDEO_GetPreferredMode(NULL);
-	xfb_physical = SYS_AllocateFramebuffer(rmode);
-	if (xfb_physical == NULL)
+	if (rmode == NULL)
 		return 1;
 
-	xfb = MEM_K0_TO_K1(xfb_physical);
+	xfb = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rmode));
+	if (xfb == NULL)
+		return 2;
+
+	/* Standard libogc console/video setup sequence. */
 	console_init(
 		xfb,
 		20,
@@ -48,7 +39,7 @@ int main(void)
 	);
 	VIDEO_Configure(rmode);
 	VIDEO_SetNextFramebuffer(xfb);
-	VIDEO_SetBlack(0);
+	VIDEO_SetBlack(FALSE);
 	VIDEO_Flush();
 	VIDEO_WaitVSync();
 	if (rmode->viTVMode & VI_NON_INTERLACE)
@@ -59,15 +50,13 @@ int main(void)
 	printf("==============================\n\n");
 	printf("[PASS] libogc reached main()\n");
 	printf("[PASS] VIDEO_Init() returned\n");
-	printf("[PASS] framebuffer and text console initialized\n");
-	printf("[INFO] STM LED result: %ld\n\n", (long)led_result);
+	printf("[PASS] framebuffer and text console initialized\n\n");
 	printf("This diagnostic does NOT load:\n");
 	printf(" - WiiLOVE / LuaJIT\n");
 	printf(" - GRRLIB or game graphics\n");
 	printf(" - audio, controller, or SD/FAT code\n\n");
-	printf("If the blue disc-slot LED flashed twice, main()\n");
-	printf("was reached, even if this screen is black.\n");
-	printf("No flash does not prove main() was missed.\n\n");
+	printf("If this text is visible, the native libogc\n");
+	printf("startup and basic video path are working.\n\n");
 	printf("Press and hold the console POWER button\n");
 	printf("to turn off this diagnostic.");
 
