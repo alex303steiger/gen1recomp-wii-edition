@@ -14,8 +14,8 @@ BUILD    := build
 SOURCES  := source
 INCLUDES :=
 
-CFLAGS  := -Wall $(MACHDEP) $(INCLUDE) -O0 -g
-LDFLAGS := -g $(MACHDEP) -Wl,-Map,$(notdir $@).map \
+CFLAGS  = -Wall $(MACHDEP) $(INCLUDE) -O0 -g
+LDFLAGS = -g $(MACHDEP) -Wl,-Map,$(notdir $@).map \
 	-Wl,-e,_start -Wl,-u,_start \
 	-Wl,--defsym=__stack_end=__bss_end \
 	-Wl,--defsym=__stack_addr=__bss_end+0x80000 \
@@ -32,13 +32,13 @@ ifneq ($(BUILD),$(notdir $(CURDIR)))
 export OUTPUT := $(CURDIR)/bin/$(TARGET)
 export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
 export DEPSDIR := $(CURDIR)/$(BUILD)
-export OFILES := $(CFILES:.c=.o)
 export CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+export OFILES := $(CFILES:.c=.o)
 export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 	-I$(LIBOGC_INC) -I$(BUILD)
 export LIBPATHS := -L$(LIBOGC_LIB) $(foreach dir,$(PORTLIBS),-L$(dir)/lib)
 
-.PHONY: all clean
+.PHONY: all $(BUILD) clean
 all: $(BUILD)
 
 $(BUILD):
