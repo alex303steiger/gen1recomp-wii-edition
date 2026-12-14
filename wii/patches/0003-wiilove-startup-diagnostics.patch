@@ -19,7 +19,7 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
  #include <cstdlib>
 +#include <cstdio>
 +#include <cstring>
-@@ -31,40 +31,60 @@
+@@ -31,40 +33,60 @@
  namespace love {
  namespace filesystem {
  
@@ -76,7 +76,7 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
 +	// not. Fall back to this app's actual installed directory, not upstream's
 +	// unrelated sd:/wiilove development directory.
 +	if (filesystemPath.empty()) filesystemPath = "sd:/apps/Gen1Recomp";
-+	logStartup(std::string("filesystem: app directory = ") + filesystemPath);
++	logStartup("filesystem: application directory resolved");
 +
  	// Create filesystem directory if it doesn't exist (but it should already) and
  	// enter it
@@ -257,7 +257,7 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +		love::quit();
 +		love::filesystem::logStartup("06: WiiLÖVE shutdown complete");
 +	} catch (const std::exception &error) {
-+		love::filesystem::logStartup(std::string("FATAL: C++ exception: ") + error.what());
++		love::filesystem::logStartup(error.what());
 +		SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
 +		std::exit(1);
 +	} catch (...) {
