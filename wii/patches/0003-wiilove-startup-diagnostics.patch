@@ -253,19 +253,18 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +
 +	std::exit(0);
 +}
-+diff --git a/src/wiilove/modules/graphics.cpp b/src/wiilove/modules/graphics.cpp
-+--- a/src/wiilove/modules/graphics.cpp
-++++ b/src/wiilove/modules/graphics.cpp
-+@@ -51,7 +51,10 @@ namespace {
-+ 
-+ void init() {
-+ 	// Init GRRLIB
-+-	GRRLIB_Init();
-++	const int grrlibResult = GRRLIB_Init();
-++	if (grrlibResult != 0) {
-++		throw std::runtime_error("GRRLIB_Init failed with code " + std::to_string(grrlibResult));
-++	}
-+ 
-+ #if !defined(HW_DOL)
-+ 	widescreen = CONF_GetAspectRatio() == CONF_ASPECT_16_9;
-+
+diff --git a/src/wiilove/modules/graphics.cpp b/src/wiilove/modules/graphics.cpp
+--- a/src/wiilove/modules/graphics.cpp
++++ b/src/wiilove/modules/graphics.cpp
+@@ -51,7 +51,10 @@ namespace {
+ 
+ void init() {
+ 	// Init GRRLIB
+-	GRRLIB_Init();
++	const int grrlibResult = GRRLIB_Init();
++	if (grrlibResult != 0) {
++		throw std::runtime_error("GRRLIB_Init failed with code " + std::to_string(grrlibResult));
++	}
+ 
+ #if !defined(HW_DOL)
+ 	widescreen = CONF_GetAspectRatio() == CONF_ASPECT_16_9;
