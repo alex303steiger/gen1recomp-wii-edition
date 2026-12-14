@@ -54,21 +54,21 @@ int main(void)
 	if (rmode->viTVMode & VI_NON_INTERLACE)
 		VIDEO_WaitVSync();
 
-	printf("\\x1b[2J");
-	printf("GEN1RECOMP - WII STARTUP TEST\\n");
-	printf("==============================\\n\\n");
-	printf("[PASS] libogc reached main()\\n");
-	printf("[PASS] VIDEO_Init() returned\\n");
-	printf("[PASS] framebuffer and text console initialized\\n");
-	printf("[INFO] STM LED result: %ld\\n\\n", (long)led_result);
-	printf("This diagnostic does NOT load:\\n");
-	printf(" - WiiLOVE / LuaJIT\\n");
-	printf(" - GRRLIB or game graphics\\n");
-	printf(" - audio, controller, or SD/FAT code\\n\\n");
-	printf("If the blue disc-slot LED flashed twice, main()\\n");
-	printf("was reached, even if this screen is black.\\n");
-	printf("No flash does not prove main() was missed.\\n\\n");
-	printf("Press and hold the console POWER button\\n");
+	printf("\x1b[2J");
+	printf("GEN1RECOMP - WII STARTUP TEST\n");
+	printf("==============================\n\n");
+	printf("[PASS] libogc reached main()\n");
+	printf("[PASS] VIDEO_Init() returned\n");
+	printf("[PASS] framebuffer and text console initialized\n");
+	printf("[INFO] STM LED result: %ld\n\n", (long)led_result);
+	printf("This diagnostic does NOT load:\n");
+	printf(" - WiiLOVE / LuaJIT\n");
+	printf(" - GRRLIB or game graphics\n");
+	printf(" - audio, controller, or SD/FAT code\n\n");
+	printf("If the blue disc-slot LED flashed twice, main()\n");
+	printf("was reached, even if this screen is black.\n");
+	printf("No flash does not prove main() was missed.\n\n");
+	printf("Press and hold the console POWER button\n");
 	printf("to turn off this diagnostic.");
 
 	for (;;) {
