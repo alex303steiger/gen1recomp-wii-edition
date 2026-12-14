@@ -1,10 +1,10 @@
 diff --git a/data/boot.lua b/data/boot.lua
 --- a/data/boot.lua
 +++ b/data/boot.lua
-@@ -142,29 +142,40 @@
-if love.getMode() == "final" then -- Run everything unprotected
-	-- Load main.lua to intialize functions
-	love.filesystem.load("main.lua")()
+@@ -142,7 +142,15 @@
+ if love.getMode() == "final" then -- Run everything unprotected
+ 	-- Load main.lua to intialize functions
+ 	love.filesystem.load("main.lua")()
  
 -	love.run()
 +	-- Modern LÖVE run callbacks execute one frame per call. Older WiiLÖVE
@@ -16,13 +16,10 @@ if love.getMode() == "final" then -- Run everything unprotected
 +	end
  
  	return
- else -- Run everything protected
+@@ -150,1 +158,1 @@
 -	local main, error
 +	local main, error, frame
- 
- 	local success
- 
-@@ -166,6 +177,20 @@ else -- Run everything protected
+@@ -166,6 +174,17 @@
  	success = xpcall(main, love.errorhandler)
  
  	if success == true then
