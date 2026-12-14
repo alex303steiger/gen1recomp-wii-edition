@@ -47,14 +47,26 @@ hardware test.
 
 ## Startup diagnostics
 
-The debug DOL initializes a libogc on-screen console before attempting to mount
-the SD card. It displays a checkpoint at application entry, reports FAT mount
-failure visibly, and then displays progress through app-directory setup, LuaJIT
-startup and WiiLÖVE module initialization. It also writes flushed checkpoints
-to `sd:/apps/Gen1Recomp/startup.log` after FAT is mounted. This distinguishes
-a failure before `main()`, an SD mount failure, and a later runtime failure;
-an absent log alone cannot make that distinction. C++ exceptions are shown on
-screen and written to the log. The filesystem falls back to the actual Homebrew
-Channel install directory `sd:/apps/Gen1Recomp` when a launcher omits a usable
-`argv[0]`; it no longer defaults to WiiLÖVE's unrelated `sd:/wiilove`
-development path.
+The Gen1Recomp DOL currently writes `startup.log` only after the SD/FAT
+filesystem is mounted. Therefore, a missing log does not prove that libogc
+failed before `main()`: the program may have reached `main()` and then
+failed during SD initialization, or the logger itself may not have been able
+to create the file. The current game DOL does not initialize an on-screen
+console, so its black screen is not a useful startup checkpoint.
+
+To separate native libogc/video startup from WiiLÖVE and the game, the
+`wii/startup-diagnostic` directory builds a **separate minimal DOL** using
+the same archived `libogc-mod` CRT, `_start` entry point, and MEM1 stack /
+heap layout as the game build. It links only libogc; it does not link
+WiiLÖVE, LuaJIT, GRRLIB, audio, FAT, or game code. If it displays its PASS
+screen on the original Wii, the libogc startup reached `main()` and the
+basic video console works. This test does not test SD/FAT access.
+
+The Wii cross-build workflow publishes the
+`gen1recomp-wii-startup-diagnostic` artifact. Its ZIP contains only
+`apps/Gen1Recomp/boot.dol`, so extracting it at the SD card root replaces
+the app's current `boot.dol`. Back up the existing DOL first. A visible
+PASS screen narrows the fault to the full WiiLÖVE/game startup path; a black
+screen means this minimal test did not reach a usable video console and needs
+further native-startup investigation. Neither outcome is a hardware pass for
+the game itself.
