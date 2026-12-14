@@ -145,8 +145,10 @@ ARENA_LO=$((16#$ARENA_LO_HEX))
 ARENA_HI=$((16#$ARENA_HI_HEX))
 GXREGS=$((16#$GXREGS_HEX))
 (( STACK_END < STACK_ADDR )) || fail "main-thread stack has invalid bounds"
+(( STACK_ADDR - STACK_END == 0x80000 )) || fail "libogc Wii main-thread stack must be 512 KiB"
 (( STACK_ADDR == INTR_END )) || fail "main-thread and interrupt stacks are not contiguous"
 (( INTR_END < INTR_ADDR )) || fail "interrupt stack has invalid bounds"
+(( INTR_ADDR - INTR_END == 0x4000 )) || fail "libogc Wii interrupt stack must be 16 KiB"
 (( ARENA_LO >= INTR_ADDR )) || fail "kernel heap starts inside the reserved interrupt stack"
 (( ARENA_HI > ARENA_LO )) || fail "MEM1 heap has invalid bounds"
 (( GXREGS >= ARENA_HI )) || fail "MEM1 heap overlaps the GX register window"
