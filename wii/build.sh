@@ -76,22 +76,27 @@ done
 # libogc-mod's CRT exports the legacy _start symbol, while the modern
 # devkitPPC linker script names __app_start as its default entry. Select the
 # actual libogc-mod CRT entry explicitly and force its archive member to link.
-# The devkitPPC Wii linker script provides __bss_end; supply the legacy stack,
-# interrupt-stack, GX register, and heap symbols expected by libogc-mod.
+# The devkitPPC Wii linker script provides __bss_end, but its default
+# __Arena1Lo points immediately after BSS. libogc-mod uses that arena for its
+# 1 MiB kernel workspace during SYS_Init(), before creating the main thread.
+# Reserve the main and interrupt stacks first, then start the heap AFTER them.
+# Arena1Hi stops before the GX FIFO register window at __gxregs.
 if ! grep -Fq -- '-Wl,-e,_start' "$WIILOVE_DIR/Makefile"; then
   cat >> "$WIILOVE_DIR/Makefile" <<'MAKE'
 LDFLAGS += -Wl,-e,_start -Wl,-u,_start \
   -Wl,--defsym=__stack_end=__bss_end \
   -Wl,--defsym=__stack_addr=__bss_end+0x20000 \
-  -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
   -Wl,--defsym=__intrstack_end=__bss_end+0x20000 \
-  -Wl,--defsym=__gxregs=0x817ff000 \
-  -Wl,--defsym=__end__=__bss_end
+  -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
+  -Wl,--defsym=__Arena1Lo=__bss_end+0x24000 \
+  -Wl,--defsym=__Arena1Hi=0x817FEFF0 \
+  -Wl,--defsym=__gxregs=0x817FF000 \
+  -Wl,--defsym=__end__=__bss_end+0x24000
 MAKE
 fi
 grep -Fq -- '-Wl,-e,_start' "$WIILOVE_DIR/Makefile" || fail "missing libogc-mod CRT entry selection"
 grep -Fq -- '-Wl,-u,_start' "$WIILOVE_DIR/Makefile" || fail "missing forced libogc-mod CRT startup object"
-for symbol in __stack_addr __stack_end __intrstack_addr __intrstack_end __gxregs __end__; do
+for symbol in __stack_addr __stack_end __intrstack_addr __intrstack_end __Arena1Lo __Arena1Hi __gxregs __end__; do
   grep -Fq -- "--defsym=$symbol" "$WIILOVE_DIR/Makefile" || fail "missing legacy linker definition: $symbol"
 done
 
@@ -115,6 +120,39 @@ START_VALUE=$((16#$START_HEX))
 (( ENTRY_VALUE == START_VALUE )) || fail "ELF entry point $ENTRY_HEX does not match libogc-mod CRT _start 0x$START_HEX"
 
 printf 'Verified Wii startup entry: _start at 0x%s\n' "$START_HEX"
+
+# Read the linked addresses and reject a DOL whose kernel heap overlaps the
+# main/interrupt stacks or whose heap reaches into the GX register window.
+symbol_hex() {
+  powerpc-eabi-nm -n "$ELF" | awk -v name="$1" '$3 == name { print $1; exit }'
+}
+STACK_END_HEX="$(symbol_hex __stack_end)"
+STACK_ADDR_HEX="$(symbol_hex __stack_addr)"
+INTR_END_HEX="$(symbol_hex __intrstack_end)"
+INTR_ADDR_HEX="$(symbol_hex __intrstack_addr)"
+ARENA_LO_HEX="$(symbol_hex __Arena1Lo)"
+ARENA_HI_HEX="$(symbol_hex __Arena1Hi)"
+GXREGS_HEX="$(symbol_hex __gxregs)"
+for pair in STACK_END STACK_ADDR INTR_END INTR_ADDR ARENA_LO ARENA_HI GXREGS; do
+  var="${pair}_HEX"
+  [[ -n "${!var}" ]] || fail "missing linked memory-layout symbol: ${pair}"
+done
+STACK_END=$((16#$STACK_END_HEX))
+STACK_ADDR=$((16#$STACK_ADDR_HEX))
+INTR_END=$((16#$INTR_END_HEX))
+INTR_ADDR=$((16#$INTR_ADDR_HEX))
+ARENA_LO=$((16#$ARENA_LO_HEX))
+ARENA_HI=$((16#$ARENA_HI_HEX))
+GXREGS=$((16#$GXREGS_HEX))
+(( STACK_END < STACK_ADDR )) || fail "main-thread stack has invalid bounds"
+(( STACK_ADDR == INTR_END )) || fail "main-thread and interrupt stacks are not contiguous"
+(( INTR_END < INTR_ADDR )) || fail "interrupt stack has invalid bounds"
+(( ARENA_LO >= INTR_ADDR )) || fail "kernel heap starts inside the reserved interrupt stack"
+(( ARENA_HI > ARENA_LO )) || fail "MEM1 heap has invalid bounds"
+(( GXREGS >= ARENA_HI )) || fail "MEM1 heap overlaps the GX register window"
+printf 'Verified MEM1 layout: main stack %s-%s, IRQ stack %s-%s, heap %s-%s, GX %s\n' \
+  "$STACK_END_HEX" "$STACK_ADDR_HEX" "$INTR_END_HEX" "$INTR_ADDR_HEX" \
+  "$ARENA_LO_HEX" "$ARENA_HI_HEX" "$GXREGS_HEX"
 
 APP_DIR="$ROOT/dist/wii/apps/Gen1Recomp"
 rm -rf "$APP_DIR"
