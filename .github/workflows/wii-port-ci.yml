@@ -28,14 +28,16 @@ jobs:
           LDFLAGS += -Wl,-e,_start -Wl,-u,_start \
             -Wl,--defsym=__stack_end=__bss_end \
             -Wl,--defsym=__stack_addr=__bss_end+0x20000 \
-            -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
             -Wl,--defsym=__intrstack_end=__bss_end+0x20000 \
-            -Wl,--defsym=__gxregs=0x817ff000 \
-            -Wl,--defsym=__end__=__bss_end
+            -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
+            -Wl,--defsym=__Arena1Lo=__bss_end+0x24000 \
+            -Wl,--defsym=__Arena1Hi=0x817FEFF0 \
+            -Wl,--defsym=__gxregs=0x817FF000 \
+            -Wl,--defsym=__end__=__bss_end+0x24000
           MAKE
           grep -Fq -- '-Wl,-e,_start' /tmp/wiilove/Makefile
           grep -Fq -- '-Wl,-u,_start' /tmp/wiilove/Makefile
-          for symbol in __stack_addr __stack_end __intrstack_addr __intrstack_end __gxregs __end__; do
+          for symbol in __stack_addr __stack_end __intrstack_addr __intrstack_end __Arena1Lo __Arena1Hi __gxregs __end__; do
             grep -Fq -- "--defsym=$symbol" /tmp/wiilove/Makefile
           done
           ! grep -Fq '$(DEVKITPRO)/libogc/lib/wii/libogc.a' /tmp/wiilove/Makefile
