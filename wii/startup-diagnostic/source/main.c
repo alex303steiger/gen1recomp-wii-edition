@@ -8,32 +8,28 @@
 
 #include <gccore.h>
 #include <ogc/consol.h>
-#include <ogc/system.h>
+#include <ogc/stm.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <wiiuse/wpad.h>
 
 int main(void)
 {
-	s32 wpad_result;
+	s32 led_result;
 	GXRModeObj *rmode;
 	void *xfb_physical;
 	void *xfb;
 
 	/*
-	 * Non-screen checkpoint: if this remote rumbles, execution reached
-	 * main() even if the video path below cannot produce a picture.
+	 * Non-screen checkpoint: pulse the Wii disc-slot LED before video setup.
+	 * SYS_PreMain initializes the STM subsystem before calling main().
 	 */
-	wpad_result = WPAD_Init();
-	if (wpad_result >= 0) {
-		int pulse;
-		for (pulse = 0; pulse < 4; ++pulse) {
-			WPAD_Rumble(WPAD_CHAN_0, 1);
-			usleep(200000);
-			WPAD_Rumble(WPAD_CHAN_0, 0);
-			usleep(150000);
-		}
-	}
+	led_result = STM_SetLedMode(2);
+	usleep(250000);
+	STM_SetLedMode(0);
+	usleep(150000);
+	STM_SetLedMode(2);
+	usleep(250000);
+	STM_SetLedMode(0);
 
 	VIDEO_Init();
 	rmode = VIDEO_GetPreferredMode(NULL);
@@ -58,22 +54,21 @@ int main(void)
 	if (rmode->viTVMode & VI_NON_INTERLACE)
 		VIDEO_WaitVSync();
 
-	printf("\x1b[2J");
-	printf("GEN1RECOMP - WII STARTUP TEST\n");
-	printf("==============================\n\n");
-	printf("[PASS] libogc reached main()\n");
-	printf("[PASS] VIDEO_Init() returned\n");
-	printf("[PASS] framebuffer and text console initialized\n");
-	printf("[INFO] WPAD_Init() result: %ld\n\n", (long)wpad_result);
-	printf("This diagnostic does NOT load:\n");
-	printf(" - WiiLOVE / LuaJIT\n");
-	printf(" - GRRLIB or game graphics\n");
-	printf(" - audio or Wii Remote code\n");
-	printf(" - SD/FAT filesystem code\n\n");
-	printf("If the Wii Remote vibrated four times, main()\n");
-	printf("was reached, even if this screen is black.\n");
-	printf("If it did not vibrate, main() is not proven.\n\n");
-	printf("Press and hold the console POWER button\n");
+	printf("\\x1b[2J");
+	printf("GEN1RECOMP - WII STARTUP TEST\\n");
+	printf("==============================\\n\\n");
+	printf("[PASS] libogc reached main()\\n");
+	printf("[PASS] VIDEO_Init() returned\\n");
+	printf("[PASS] framebuffer and text console initialized\\n");
+	printf("[INFO] STM LED result: %ld\\n\\n", (long)led_result);
+	printf("This diagnostic does NOT load:\\n");
+	printf(" - WiiLOVE / LuaJIT\\n");
+	printf(" - GRRLIB or game graphics\\n");
+	printf(" - audio, controller, or SD/FAT code\\n\\n");
+	printf("If the blue disc-slot LED flashed twice, main()\\n");
+	printf("was reached, even if this screen is black.\\n");
+	printf("No flash does not prove main() was missed.\\n\\n");
+	printf("Press and hold the console POWER button\\n");
 	printf("to turn off this diagnostic.");
 
 	for (;;) {
