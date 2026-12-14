@@ -79,19 +79,19 @@ done
 # The devkitPPC Wii linker script provides __bss_end, but its default
 # __Arena1Lo points immediately after BSS. libogc-mod uses that arena for its
 # 1 MiB kernel workspace during SYS_Init(), before creating the main thread.
-# Reserve the main and interrupt stacks first, then start the heap AFTER them.
+# Match libogc's Wii defaults: reserve a 512 KiB main stack and 16 KiB interrupt stack, then start the heap AFTER them.
 # Arena1Hi stops before the GX FIFO register window at __gxregs.
 if ! grep -Fq -- '-Wl,-e,_start' "$WIILOVE_DIR/Makefile"; then
   cat >> "$WIILOVE_DIR/Makefile" <<'MAKE'
 LDFLAGS += -Wl,-e,_start -Wl,-u,_start \
   -Wl,--defsym=__stack_end=__bss_end \
-  -Wl,--defsym=__stack_addr=__bss_end+0x20000 \
-  -Wl,--defsym=__intrstack_end=__bss_end+0x20000 \
-  -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
-  -Wl,--defsym=__Arena1Lo=__bss_end+0x24000 \
+  -Wl,--defsym=__stack_addr=__bss_end+0x80000 \
+  -Wl,--defsym=__intrstack_end=__bss_end+0x80000 \
+  -Wl,--defsym=__intrstack_addr=__bss_end+0x84000 \
+  -Wl,--defsym=__Arena1Lo=__bss_end+0x84000 \
   -Wl,--defsym=__Arena1Hi=0x817FEFF0 \
   -Wl,--defsym=__gxregs=0x817FF000 \
-  -Wl,--defsym=__end__=__bss_end+0x24000
+  -Wl,--defsym=__end__=__bss_end+0x84000
 MAKE
 fi
 grep -Fq -- '-Wl,-e,_start' "$WIILOVE_DIR/Makefile" || fail "missing libogc-mod CRT entry selection"
