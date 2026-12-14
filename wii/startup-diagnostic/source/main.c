@@ -8,7 +8,6 @@
 
 #include <gccore.h>
 #include <ogc/consol.h>
-#include <ogc/system.h>
 #include <stdio.h>
 
 int main(void)
@@ -31,7 +30,7 @@ int main(void)
 	printf("native startup and basic video path work.\n\n");
 	printf("Waiting for console POWER button...\n");
 
-	while (SYS_MainLoop()) {
+	for (;;) {
 		VIDEO_WaitVSync();
 	}
 
