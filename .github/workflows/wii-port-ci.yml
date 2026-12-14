@@ -111,9 +111,7 @@ jobs:
           START_HEX="$(powerpc-eabi-nm -n wii/startup-diagnostic/bin/startup-diagnostic.elf | awk '$3 == "_start" && !found { print $1; found=1 }')"
           test -n "$ENTRY_HEX"
           test -n "$START_HEX"
-          ENTRY_VALUE=$((ENTRY_HEX))
-          START_VALUE=$((16#$START_HEX))
-          test "$ENTRY_VALUE" -eq "$START_VALUE"
+          test "$ENTRY_HEX" = "0x$START_HEX"
           mkdir -p dist/wii-startup-diagnostic/apps/Gen1Recomp
           cp wii/startup-diagnostic/bin/startup-diagnostic.dol dist/wii-startup-diagnostic/apps/Gen1Recomp/boot.dol
           mkdir -p dist
