@@ -27,13 +27,13 @@ jobs:
           cat >> /tmp/wiilove/Makefile <<'MAKE'
           LDFLAGS += -Wl,-e,_start -Wl,-u,_start \
             -Wl,--defsym=__stack_end=__bss_end \
-            -Wl,--defsym=__stack_addr=__bss_end+0x20000 \
-            -Wl,--defsym=__intrstack_end=__bss_end+0x20000 \
-            -Wl,--defsym=__intrstack_addr=__bss_end+0x24000 \
-            -Wl,--defsym=__Arena1Lo=__bss_end+0x24000 \
+            -Wl,--defsym=__stack_addr=__bss_end+0x80000 \
+            -Wl,--defsym=__intrstack_end=__bss_end+0x80000 \
+            -Wl,--defsym=__intrstack_addr=__bss_end+0x84000 \
+            -Wl,--defsym=__Arena1Lo=__bss_end+0x84000 \
             -Wl,--defsym=__Arena1Hi=0x817FEFF0 \
             -Wl,--defsym=__gxregs=0x817FF000 \
-            -Wl,--defsym=__end__=__bss_end+0x24000
+            -Wl,--defsym=__end__=__bss_end+0x84000
           MAKE
           grep -Fq -- '-Wl,-e,_start' /tmp/wiilove/Makefile
           grep -Fq -- '-Wl,-u,_start' /tmp/wiilove/Makefile
