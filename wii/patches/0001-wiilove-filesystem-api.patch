@@ -27,12 +27,14 @@ diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem
 diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem.cpp
 --- a/src/wiilove/modules/filesystem.cpp
 +++ b/src/wiilove/modules/filesystem.cpp
-@@ -22,8 +22,10 @@
+@@ -22,8 +22,12 @@
  // Libraries
  #include <sol/sol.hpp>
  #include <fat.h>
 +#include <algorithm>
 +#include <vector>
++#include <cstdio>
++#include <cstring>
  #include <string>
  #include <filesystem>
  #include <fstream>
