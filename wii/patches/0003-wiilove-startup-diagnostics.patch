@@ -185,6 +185,7 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +#include <sol/sol.hpp>
 +#include <cstdlib>
 +#include <exception>
++#include <stdexcept>
 +#include <string>
 +
 +// Modules
