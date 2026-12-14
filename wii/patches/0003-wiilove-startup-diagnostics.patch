@@ -12,7 +12,14 @@ diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem
 diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem.cpp
 --- a/src/wiilove/modules/filesystem.cpp
 +++ b/src/wiilove/modules/filesystem.cpp
-@@ -31,40 +31,59 @@
+@@ -25,4 +25,6 @@
+ #include <string>
+ #include <filesystem>
+ #include <fstream>
+ #include <cstdlib>
++#include <cstdio>
++#include <cstring>
+@@ -31,40 +31,60 @@
  namespace love {
  namespace filesystem {
  
@@ -140,7 +147,7 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 --- a/src/wiilove/main.cpp
 +++ b/src/wiilove/main.cpp
-@@ -20,39 +20,75 @@
+@@ -20,39 +20,81 @@
 -// Libraries
 -#include <sol/sol.hpp>
 -#include <string>
