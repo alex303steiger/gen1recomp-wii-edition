@@ -139,7 +139,7 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 --- a/src/wiilove/main.cpp
 +++ b/src/wiilove/main.cpp
-@@ -20,39 +20,97 @@
+@@ -20,39 +20,73 @@
 -// Libraries
 -#include <sol/sol.hpp>
 -#include <string>
@@ -180,12 +180,10 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 -	std::exit(0);
 -}
 +// Libraries
-+#include <ogc/video.h>
 +#include <ogc/system.h>
-+#include <ogc/consol.h>
 +#include <fat.h>
 +#include <sol/sol.hpp>
-+#include <cstdio>
++#include <cstdlib>
 +#include <exception>
 +#include <string>
 +
@@ -196,23 +194,6 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +// Data
 +#include "boot_lua.h"
 +
-+static void showStartupStatus(const char *message) {
-+	static bool initialized = false;
-+	if (!initialized) {
-+		VIDEO_Init();
-+		GXRModeObj *mode = VIDEO_GetPreferredMode(NULL);
-+		void *framebuffer = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
-+		console_init(framebuffer, 20, 20, mode->fbWidth, mode->xfbHeight, mode->fbWidth * 2);
-+		VIDEO_Configure(mode);
-+		VIDEO_SetNextFramebuffer(framebuffer);
-+		VIDEO_SetBlack(0);
-+		VIDEO_Flush();
-+		VIDEO_WaitVSync();
-+		initialized = true;
-+	}
-+	std::printf("Gen1Recomp Wii startup\n\n%s\n", message);
-+	std::fflush(stdout);
-+}
 +static std::string getStartupLogPath(int argc, char **argv) {
 +	const std::string fallback = "sd:/apps/Gen1Recomp/startup.log";
 +	if (argc <= 0 || argv == nullptr || argv[0] == nullptr || argv[0][0] == '\0') {
@@ -225,19 +206,16 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +}
 +
 +int main(int argc, char **argv) {
-+	showStartupStatus("Application entry reached.\nMounting SD card...");
 +	love::filesystem::setStartupLogPath(getStartupLogPath(argc, argv));
-+	if (!fatInitDefault()) {
-+		showStartupStatus("ERROR: fatInitDefault() failed.\nCheck SD card format and FAT compatibility.\nThe crash is not in Lua or graphics.");
-+		for (;;) VIDEO_WaitVSync();
-+	}
-+	love::filesystem::logStartup("00: main entered; SD filesystem mounted");
-+	showStartupStatus("SD card mounted.\nPreparing application directory...");
 +
 +	try {
++		if (!fatInitDefault()) {
++			throw std::runtime_error("fatInitDefault() failed");
++		}
++		love::filesystem::logStartup("00: main entered; SD filesystem mounted");
++
 +		love::filesystem::init(argc, argv);
 +		love::filesystem::logStartup("01: app filesystem initialized");
-+		showStartupStatus("SD and app directory ready.\nStarting LuaJIT...");
 +
 +		sol::state lua;
 +		love::filesystem::logStartup("02: Lua state constructed");
@@ -255,11 +233,9 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +			sol::lib::jit
 +		);
 +		love::filesystem::logStartup("03: Lua standard libraries opened");
-+		showStartupStatus("LuaJIT initialized.\nStarting WiiLÖVE modules...");
 +
 +		love::init(lua, argc, argv);
 +		love::filesystem::logStartup("04: WiiLÖVE API initialization returned");
-+		showStartupStatus("WiiLÖVE modules initialized.\nRunning embedded boot script...");
 +
 +		lua.script(std::string(boot_lua, boot_lua + boot_lua_size), "WiiLÖVE Boot", sol::load_mode::text);
 +		love::filesystem::logStartup("05: embedded boot script returned");
@@ -267,12 +243,29 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +		love::filesystem::logStartup("06: WiiLÖVE shutdown complete");
 +	} catch (const std::exception &error) {
 +		love::filesystem::logStartup(std::string("FATAL: C++ exception: ") + error.what());
-+		showStartupStatus(error.what());
-+		for (;;) VIDEO_WaitVSync();
++		SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
++		std::exit(1);
 +	} catch (...) {
 +		love::filesystem::logStartup("FATAL: unknown C++ exception");
-+		showStartupStatus("Unknown C++ exception.");
-+		for (;;) VIDEO_WaitVSync();
++		SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
++		std::exit(1);
 +	}
++
 +	std::exit(0);
 +}
++diff --git a/src/wiilove/modules/graphics.cpp b/src/wiilove/modules/graphics.cpp
++--- a/src/wiilove/modules/graphics.cpp
+++++ b/src/wiilove/modules/graphics.cpp
++@@ -51,7 +51,10 @@ namespace {
++ 
++ void init() {
++ 	// Init GRRLIB
++-	GRRLIB_Init();
+++	const int grrlibResult = GRRLIB_Init();
+++	if (grrlibResult != 0) {
+++		throw std::runtime_error("GRRLIB_Init failed with code " + std::to_string(grrlibResult));
+++	}
++ 
++ #if !defined(HW_DOL)
++ 	widescreen = CONF_GetAspectRatio() == CONF_ASPECT_16_9;
++
