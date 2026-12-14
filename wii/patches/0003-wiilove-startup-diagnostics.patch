@@ -4,8 +4,8 @@ diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem
 @@ -30,5 +30,7 @@ namespace love {
  namespace filesystem {
  
-+void setStartupLogPath(const std::string &path);
-+void logStartup(const std::string &message);
++void setStartupLogPath(const char *path);
++void logStartup(const char *message);
  void init(int argc, char **argv);
  
  std::string getFilePath(const std::string &filename);
@@ -17,25 +17,26 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
  namespace filesystem {
  
 +namespace {
-+std::string startupLogPath;
++char startupLogPath[256] = {0};
 +}
 +
-+void setStartupLogPath(const std::string &path) {
-+	startupLogPath = path;
++void setStartupLogPath(const char *path) {
++	if (!path) { startupLogPath[0] = '\0'; return; }
++	std::strncpy(startupLogPath, path, sizeof(startupLogPath) - 1);
++	startupLogPath[sizeof(startupLogPath) - 1] = '\0';
 +}
 +
-+void logStartup(const std::string &message) {
-+	if (startupLogPath.empty()) return;
-+
-+	// Open and close for every checkpoint so a hard reset does not discard
-+	// messages still held in a process-wide stdio buffer.
-+	std::ofstream log(startupLogPath.c_str(), std::ios::out | std::ios::app);
-+	if (log.is_open()) {
-+		log << message << '\n';
-+		log.flush();
++void logStartup(const char *message) {
++	if (startupLogPath[0] == '\0' || !message) return;
++	FILE *log = std::fopen(startupLogPath, "a");
++	if (!log) log = std::fopen("startup.log", "a");
++	if (log) {
++		std::fputs(message, log);
++		std::fputc('\n', log);
++		std::fflush(log);
++		std::fclose(log);
 +	}
 +}
-+
  void init(int argc, char **argv) {
  	std::string executablePath;
  	std::string filesystemPath;
@@ -183,6 +184,8 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +#include <ogc/system.h>
 +#include <fat.h>
 +#include <sol/sol.hpp>
++#include <cstdio>
++#include <cstring>
 +#include <cstdlib>
 +#include <exception>
 +#include <stdexcept>
@@ -195,22 +198,26 @@ diff --git a/src/wiilove/main.cpp b/src/wiilove/main.cpp
 +// Data
 +#include "boot_lua.h"
 +
-+static std::string getStartupLogPath(int argc, char **argv) {
-+	const std::string fallback = "sd:/apps/Gen1Recomp/startup.log";
++static char startupLogPath[256];
++static const char *getStartupLogPath(int argc, char **argv) {
++	const char *fallback = "sd:/apps/Gen1Recomp/startup.log";
 +	if (argc <= 0 || argv == nullptr || argv[0] == nullptr || argv[0][0] == '\0') {
-+		return fallback;
++		std::snprintf(startupLogPath, sizeof(startupLogPath), "%s", fallback);
++		return startupLogPath;
 +	}
-+	const std::string executablePath(argv[0]);
-+	const std::size_t separator = executablePath.find_last_of("/\\");
-+	if (separator == std::string::npos) return fallback;
-+	return executablePath.substr(0, separator + 1) + "startup.log";
++	const char *separator = std::strrchr(argv[0], '/');
++	if (!separator) std::snprintf(startupLogPath, sizeof(startupLogPath), "%s", fallback);
++	else std::snprintf(startupLogPath, sizeof(startupLogPath), "%.*sstartup.log", static_cast<int>(separator - argv[0] + 1), argv[0]);
++	return startupLogPath;
 +}
 +
 +int main(int argc, char **argv) {
 +	love::filesystem::setStartupLogPath(getStartupLogPath(argc, argv));
 +
 +	try {
++		love::filesystem::logStartup("00: main entered; attempting SD mount");
 +		if (!fatInitDefault()) {
++			love::filesystem::logStartup("FATAL: fatInitDefault() failed");
 +			throw std::runtime_error("fatInitDefault() failed");
 +		}
 +		love::filesystem::logStartup("00: main entered; SD filesystem mounted");
