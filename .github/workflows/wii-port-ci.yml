@@ -102,6 +102,31 @@ jobs:
           dkp-pacman --config=/tmp/htv-pacman.conf -S --noconfirm ppc-freetype
           powerpc-eabi-gcc --version
           dkp-pacman --config=/tmp/htv-pacman.conf -Q libfat-mod-ogc libogc-mod ppc-freetype wii-audiogc wii-grrlib-mod wii-luajit
+      - name: Build standalone libogc startup diagnostic
+        run: |
+          make -C wii/startup-diagnostic
+          test -s wii/startup-diagnostic/bin/startup-diagnostic.elf
+          test -s wii/startup-diagnostic/bin/startup-diagnostic.dol
+          ENTRY_HEX="$(powerpc-eabi-readelf -h wii/startup-diagnostic/bin/startup-diagnostic.elf | sed -n 's/.*Entry point address: *//p')"
+          START_HEX="$(powerpc-eabi-nm -n wii/startup-diagnostic/bin/startup-diagnostic.elf | awk '$3 == "_start" && !found { print $1; found=1 }')"
+          test -n "$ENTRY_HEX"
+          test -n "$START_HEX"
+          ENTRY_VALUE=$((ENTRY_HEX))
+          START_VALUE=$((16#$START_HEX))
+          test "$ENTRY_VALUE" -eq "$START_VALUE"
+          mkdir -p dist/wii-startup-diagnostic/apps/Gen1Recomp
+          cp wii/startup-diagnostic/bin/startup-diagnostic.dol dist/wii-startup-diagnostic/apps/Gen1Recomp/boot.dol
+          mkdir -p dist
+          (cd dist/wii-startup-diagnostic && zip -qr "$GITHUB_WORKSPACE/dist/gen1recomp-wii-startup-diagnostic.zip" apps)
+      - name: Upload standalone startup diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: gen1recomp-wii-startup-diagnostic
+          if-no-files-found: error
+          path: |
+            wii/startup-diagnostic/bin/startup-diagnostic.elf
+            wii/startup-diagnostic/bin/startup-diagnostic.dol
+            dist/gen1recomp-wii-startup-diagnostic.zip
       - name: Build and validate Wii Homebrew Channel package
         run: |
           bash wii/build.sh
