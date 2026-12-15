@@ -233,7 +233,7 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/data" "$APP_DIR/save"
 
 cp "$DOL" "$APP_DIR/boot.dol"
-cp "$WIILOVE_DIR/game/icon.png" "$APP_DIR/icon.png"
+cp "$ROOT/wii/homebrew-icon.png" "$APP_DIR/icon.png"
 cp "$ROOT/main.lua" "$APP_DIR/data/main.lua"
 cp "$ROOT/conf.lua" "$APP_DIR/data/conf.lua"
 cp -R "$ROOT/src" "$ROOT/assets" "$ROOT/data" "$APP_DIR/data/"
