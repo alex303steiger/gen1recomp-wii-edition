@@ -10,7 +10,7 @@ diff --git a/src/wiilove/modules/filesystem.hpp b/src/wiilove/modules/filesystem
  bool exists(const char *filename);
  std::string read(const char *filename);
 -void write (const std::string &filename, const char *data);
-+void write(const std::string &filename, const std::string &data);
++bool write(const std::string &filename, const std::string &data);
 +sol::object getInfo(const char *filename, sol::this_state s, sol::variadic_args);
 +sol::table getDirectoryItems(const char *dirname, sol::this_state s);
 +bool createDirectory(const char *dirname);
@@ -46,14 +46,17 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
  }
 -void write(const std::string &filename, const char *data) {
 -	std::ofstream out("save/" + filename); // TODO: Add error handling
-+void write(const std::string &filename, const std::string &data) {
++bool write(const std::string &filename, const std::string &data) {
 +	std::filesystem::path path = std::filesystem::path("save") / filename;
 +	std::error_code ec;
 +	std::filesystem::create_directories(path.parent_path(), ec);
-+	std::ofstream out(path, std::ios::binary); // TODO: Add error handling
++	std::ofstream out(path, std::ios::binary);
++	if (!out) return false;
  
 -	out << data; // Write data to file
 +	out.write(data.data(), static_cast<std::streamsize>(data.size()));
++	out.flush();
++	return static_cast<bool>(out);
  }
 +
 +// LÖVE-compatible filesystem helpers used by Gen1Recomp's ROM importer and
