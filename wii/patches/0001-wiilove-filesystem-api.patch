@@ -40,7 +40,7 @@ diff --git a/src/wiilove/modules/filesystem.cpp b/src/wiilove/modules/filesystem
  #include <fstream>
  #include <cstdlib>
  
-@@ -106,12 +108,86 @@ std::string read(const char *filename) {
+@@ -106,12 +108,90 @@ std::string read(const char *filename) {
  
  	return stream.str();
  }
