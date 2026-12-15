@@ -114,4 +114,11 @@ function WiiCompat.eventPollIterator()
   return event.poll()
 end
 
+-- The game loop historically calls eventPollIterator as a global. Publish
+-- a small forwarding function as a compatibility bridge, while main.lua also
+-- captures the module function locally so startup no longer depends on globals.
+_G.eventPollIterator = function()
+  return WiiCompat.eventPollIterator()
+end
+
 return WiiCompat
