@@ -92,6 +92,61 @@ new = r'''lua.set_function("wiiStartupLog", [](const std::string &message) {
 
 		lua.script(R"lua(
 wiiStartupLog("07: direct game bootstrap entered")
+
+-- Recreate the boot setup that WiiLÖVE's embedded boot.lua normally provides.
+-- The game is stored under data/, while the process working directory is the
+-- app root. Without this path, the very first require("src.platform.WiiCompat")
+-- fails before the launcher can draw.
+package.path = "save/?.lua;save/?/init.lua;data/?.lua;data/?/init.lua"
+package.cpath = ""
+
+-- The Homebrew Channel does not pass LOVE desktop command-line arguments.
+arg = arg or {}
+love.arg = love.arg or {}
+if type(love.arg.parseGameArguments) ~= "function" then
+  love.arg.parseGameArguments = function(args) return args or {} end
+end
+
+-- WiiLÖVE's boot script also installs the callback dispatcher. The game keeps
+-- and extends this table during main.lua initialization.
+love.handlers = setmetatable({
+  wiimoteconnected = function(w)
+    if love.wiimoteconnected then return love.wiimoteconnected(w) end
+  end,
+  wiimotedisconnected = function(w)
+    if love.wiimotedisconnected then return love.wiimotedisconnected(w) end
+  end,
+  gamepadpressed = function(j, b)
+    if love.gamepadpressed then return love.gamepadpressed(j, b) end
+  end,
+  gamepadreleased = function(j, b)
+    if love.gamepadreleased then return love.gamepadreleased(j, b) end
+  end,
+  gamepadaxis = function(j, a, v)
+    if love.gamepadaxis then return love.gamepadaxis(j, a, v) end
+  end,
+  keypressed = function(b, s, r)
+    if love.keypressed then return love.keypressed(b, s, r) end
+  end,
+  keyreleased = function(b, s)
+    if love.keyreleased then return love.keyreleased(b, s) end
+  end,
+  textinput = function(t)
+    if love.textinput then return love.textinput(t) end
+  end,
+  textedited = function(t, s, l)
+    if love.textedited then return love.textedited(t, s, l) end
+  end,
+  homepressed = function(w)
+    if love.homepressed then return love.homepressed(w) end
+  end,
+}, {
+  __index = function(_, name)
+    error("Unknown event: " .. tostring(name))
+  end,
+})
+
+wiiStartupLog("07a: WiiLÖVE package paths, arguments, and event handlers configured")
 local main, loadError = love.filesystem.load("main.lua")
 assert(main, loadError or "could not load data/main.lua")
 wiiStartupLog("08: data/main.lua loaded")
