@@ -11,6 +11,7 @@ PATCHES=(
   "$ROOT/wii/patches/0003-wiilove-startup-diagnostics.patch"
   "$ROOT/wii/patches/0004-wiilove-wiimote-string-button-keys.patch"
   "$ROOT/wii/patches/0005-wiilove-boot-frame-callback-compat.patch"
+  "$ROOT/wii/patches/0006-wiilove-classic-controller-string-keys.patch"
 )
 
 fail() {
