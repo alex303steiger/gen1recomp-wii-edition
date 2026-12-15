@@ -70,6 +70,56 @@ for patch in "${PATCHES[@]}"; do
   git -C "$WIILOVE_DIR" apply "$patch"
 done
 
+# Adapt WiiLÖVE's legacy boot loop to modern LÖVE's per-frame callback.
+python3 - "$WIILOVE_DIR/data/boot.lua" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text()
+old_unprotected = """\tlove.run()\n\n\treturn\nelse -- Run everything protected"""
+new_unprotected = """\tlocal frame = love.run()
+\twhile type(frame) == "function" do
+\t\tlocal result = frame()
+\t\tif result ~= nil then break end
+\tend
+
+\treturn
+else -- Run everything protected"""
+if source.count(old_unprotected) != 1:
+    raise SystemExit("unexpected WiiLÖVE unprotected boot loop")
+source = source.replace(old_unprotected, new_unprotected, 1)
+old_protected = """\tlocal main, error
+
+\tlocal success"""
+new_protected = """\tlocal main, error, frame
+
+\tlocal success"""
+if source.count(old_protected) != 1:
+    raise SystemExit("unexpected WiiLÖVE protected boot declarations")
+source = source.replace(old_protected, new_protected, 1)
+old_call = """\tif success == true then
+\t\tsuccess = xpcall(love.run, love.errorhandler)
+\tend
+end"""
+new_call = """\tif success == true then
+\t\tsuccess, frame = xpcall(love.run, love.errorhandler)
+\tend
+
+\twhile success == true and type(frame) == "function" do
+\t\tlocal frameSuccess, result = xpcall(frame, love.errorhandler)
+\t\tif frameSuccess ~= true then
+\t\t\tsuccess = false
+\t\t\tbreak
+\t\tend
+\t\tif result ~= nil then break end
+\tend
+end"""
+if source.count(old_call) != 1:
+    raise SystemExit("unexpected WiiLÖVE protected run call")
+source = source.replace(old_call, new_call, 1)
+path.write_text(source)
+PY
+
 # The pinned WiiLÖVE source uses C-string map keys, but Lua supplies
 # std::string keys. Apply these two exact type substitutions after the
 # upstream patches so line-number drift cannot break the build.
