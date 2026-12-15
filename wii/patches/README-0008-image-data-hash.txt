@@ -48,3 +48,8 @@ VALIDATION
     context fixtures.
   - This environment does not have devkitPPC / devkitPro. No WiiLÖVE binary or
     DOL has been linked, and no physical Wii test has been performed.
+V4 ARCHIVE HASH CORRECTION
+  The previously supplied gen1recomp-wiicompat-v4.zip passed ZIP CRC testing.
+  Its embedded WiiCompat.lua is 11,032 bytes and hashes to:
+  1cedae35703b6c6b5f34c010307a0c62f928fcc43cf22ff3cfe2ae99f0cde136
+  The older instruction's ...3cfe2ad99... value was a transcription typo.
