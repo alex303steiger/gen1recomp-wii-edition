@@ -1,7 +1,7 @@
 diff --git a/data/love.lua b/data/love.lua
 --- a/data/love.lua
 +++ b/data/love.lua
-@@ -35,4 +35,113 @@
+@@ -35,4 +35,119 @@
  end
  love.graphics.newImage = love.graphics.newTexture
 +
@@ -108,7 +108,13 @@ diff --git a/data/love.lua b/data/love.lua
 +    else
 +      ffi.fill(pixels, length, 0)
 +    end
-+    return setmetatable({ width = w, height = h, length = length, pixels = pixels }, ImageData)
++    local result = setmetatable({ width = w, height = h, length = length, pixels = pixels }, ImageData)
++    -- The C++ ImageData texture constructor reads these through sol::table;
++    -- store them directly as well as on the metatable for reliable lookup.
++    result.getWidth = ImageData.getWidth
++    result.getHeight = ImageData.getHeight
++    result.getString = ImageData.getString
++    return result
 +  end
 +
 +  love.image = image
@@ -128,7 +134,7 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 +#include <stdexcept>
  #include <string>
  #include <tuple>
-@@ -175,4 +175,46 @@
+@@ -175,4 +175,45 @@
  	);
 +	// Minimal LOVE data/image services used by Gen1Recomp's ROM importer.
 +	// Hash functions return raw digest bytes, matching love.data.hash.
