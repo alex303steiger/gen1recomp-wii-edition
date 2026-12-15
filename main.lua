@@ -1895,7 +1895,7 @@ function love.run()
     -- process events
     if love.event then
       love.event.pump()
-      for name, a, b, c, d, e, f in eventPollIterator() do
+      for name, a, b, c, d, e, f in WiiCompat.eventPollIterator() do
         if name == "quit" then
           if not love.quit or not love.quit() then
             -- Android keeps the process and its task alive after LOVE's own
