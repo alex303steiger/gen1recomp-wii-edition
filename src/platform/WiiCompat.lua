@@ -33,6 +33,7 @@ function WiiCompat.install()
   if not ok or consoleName ~= "Wii" then return false end
 
   installedOnWii = true
+  _G.WII_HOME_PRESSED = false
 
   if type(system.getOS) ~= "function" then
     system.getOS = function() return "Wii" end
@@ -93,6 +94,7 @@ function WiiCompat.install()
   -- WiiLÖVE sends HOME as a separate event. Queue the ordinary quit event
   -- so the application's love.quit callback can perform its cleanup.
   love.homepressed = function()
+    _G.WII_HOME_PRESSED = true
     local event = love.event
     if event and type(event.quit) == "function" then event.quit() end
   end
