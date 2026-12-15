@@ -1,9 +1,9 @@
 diff --git a/src/wiilove/modules/wiimote.cpp b/src/wiilove/modules/wiimote.cpp
 --- a/src/wiilove/modules/wiimote.cpp
 +++ b/src/wiilove/modules/wiimote.cpp
-@@ -51,7 +51,7 @@
+@@ -51 +51 @@
 -std::map<const char *, int> buttonMap = {
 +std::map<std::string, int> buttonMap = {
-@@ -67,7 +67,7 @@
+@@ -70 +70 @@
 -std::map<const char *, int> classicButtonMap = {
 +std::map<std::string, int> classicButtonMap = {
