@@ -79,7 +79,8 @@ old_unprotected = """\tlove.run()\n\n\treturn\nelse -- Run everything protected"
 new_unprotected = """\tlocal frame = love.run()
 \twhile type(frame) == "function" do
 \t\tlocal result = frame()
-\t\tif result ~= nil then break end
+\t\t-- Ignore incidental quit events; only physical HOME exits on Wii.
+\t\tif result ~= nil and _G.WII_HOME_PRESSED then break end
 \tend
 
 \treturn
@@ -110,7 +111,8 @@ new_call = """\tif success == true then
 \t\t\tsuccess = false
 \t\t\tbreak
 \t\tend
-\t\tif result ~= nil then break end
+\t\t-- Ignore incidental quit events; only physical HOME exits on Wii.
+\t\tif result ~= nil and _G.WII_HOME_PRESSED then break end
 \tend
 end"""
 if source.count(old_call) != 1:
