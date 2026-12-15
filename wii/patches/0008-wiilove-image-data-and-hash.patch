@@ -128,7 +128,7 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 +#include <stdexcept>
  #include <string>
  #include <tuple>
-@@ -175,4 +175,45 @@
+@@ -175,4 +175,46 @@
  	);
 +	// Minimal LOVE data/image services used by Gen1Recomp's ROM importer.
 +	// Hash functions return raw digest bytes, matching love.data.hash.
@@ -278,7 +278,7 @@ new file mode 100644
 +    0x983E5152u,0xA831C66Du,0xB00327C8u,0xBF597FC7u,
 +    0xC6E00BF3u,0xD5A79147u,0x06CA6351u,0x14292967u,
 +    0x27B70A85u,0x2E1B2138u,0x4D2C6DFCu,0x53380D13u,
-+    0x650A7354u,0x766A0ABB u,0x81C2C92Eu,0x92722C85u,
++    0x650A7354u,0x766A0ABBu,0x81C2C92Eu,0x92722C85u,
 +    0xA2BFE8A1u,0xA81A664Bu,0xC24B8B70u,0xC76C51A3u,
 +    0xD192E819u,0xD6990624u,0xF40E3585u,0x106AA070u,
 +    0x19A4C116u,0x1E376C08u,0x2748774Cu,0x34B0BCB5u,
