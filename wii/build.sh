@@ -9,9 +9,7 @@ PATCHES=(
   "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
   "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"
   "$ROOT/wii/patches/0003-wiilove-startup-diagnostics.patch"
-  "$ROOT/wii/patches/0004-wiilove-wiimote-string-button-keys.patch"
   "$ROOT/wii/patches/0005-wiilove-boot-frame-callback-compat.patch"
-  "$ROOT/wii/patches/0006-wiilove-classic-controller-string-keys.patch"
 )
 
 fail() {
@@ -71,6 +69,27 @@ for patch in "${PATCHES[@]}"; do
   git -C "$WIILOVE_DIR" apply --check "$patch" || fail "runtime patch does not apply cleanly: $patch"
   git -C "$WIILOVE_DIR" apply "$patch"
 done
+
+# The pinned WiiLÖVE source uses C-string map keys, but Lua supplies
+# std::string keys. Apply these two exact type substitutions after the
+# upstream patches so line-number drift cannot break the build.
+python3 - "$WIILOVE_DIR/src/wiilove/modules/wiimote.cpp" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text()
+replacements = {
+    "std::map<const char *, int> buttonMap = {":
+        "std::map<std::string, int> buttonMap = {",
+    "std::map<const char *, int> classicButtonMap = {":
+        "std::map<std::string, int> classicButtonMap = {",
+}
+for old, new in replacements.items():
+    if source.count(old) != 1:
+        raise SystemExit(f"expected exactly one occurrence of {old!r}")
+    source = source.replace(old, new, 1)
+path.write_text(source)
+PY
 
 # WiiLÖVE's archived libogc-mod uses legacy linker symbols. Do not mix
 # the modern stock libogc archive into this link: it brings a second CRT and
