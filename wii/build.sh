@@ -69,55 +69,55 @@ for patch in "${PATCHES[@]}"; do
   git -C "$WIILOVE_DIR" apply "$patch"
 done
 
-# Adapt WiiLÖVE's legacy boot loop to modern LÖVE's per-frame callback.
-python3 - "$WIILOVE_DIR/data/boot.lua" <<'PY'
+# Do not use WiiLÖVE's embedded legacy boot script. It owns a blocking
+# love.run() contract, while this game supplies a modern per-frame callback.
+# Drive the game entry point directly from native main.cpp so the lifetime
+# of the callback is explicit and independently logged.
+python3 - "$WIILOVE_DIR/src/wiilove/main.cpp" <<'PY'
 from pathlib import Path
 import sys
+
 path = Path(sys.argv[1])
 source = path.read_text()
-old_unprotected = """\tlove.run()\n\n\treturn\nelse -- Run everything protected"""
-new_unprotected = """\tlocal frame = love.run()
-\twhile type(frame) == "function" do
-\t\tlocal result = frame()
-\t\t-- Ignore incidental quit events; only physical HOME exits on Wii.
-\t\tif result ~= nil and _G.WII_HOME_PRESSED then break end
-\tend
 
-\treturn
-else -- Run everything protected"""
-if source.count(old_unprotected) != 1:
-    raise SystemExit("unexpected WiiLÖVE unprotected boot loop")
-source = source.replace(old_unprotected, new_unprotected, 1)
-old_protected = """\tlocal main, error
+include = '#include "boot_lua.h"'
+if source.count(include) != 1:
+    raise SystemExit("unexpected WiiLÖVE main.cpp boot_lua include")
+source = source.replace(include, "", 1)
 
-\tlocal success"""
-new_protected = """\tlocal main, error, frame
+old = 'lua.script(std::string(boot_lua, boot_lua + boot_lua_size), "WiiLÖVE Boot", sol::load_mode::text);'
+new = r'''lua.set_function("wiiStartupLog", [](const std::string &message) {
+			love::filesystem::logStartup(message.c_str());
+		});
 
-\tlocal success"""
-if source.count(old_protected) != 1:
-    raise SystemExit("unexpected WiiLÖVE protected boot declarations")
-source = source.replace(old_protected, new_protected, 1)
-old_call = """\tif success == true then
-\t\tsuccess = xpcall(love.run, love.errorhandler)
-\tend
-end"""
-new_call = """\tif success == true then
-\t\tsuccess, frame = xpcall(love.run, love.errorhandler)
-\tend
-
-\twhile success == true and type(frame) == "function" do
-\t\tlocal frameSuccess, result = xpcall(frame, love.errorhandler)
-\t\tif frameSuccess ~= true then
-\t\t\tsuccess = false
-\t\t\tbreak
-\t\tend
-\t\t-- Ignore incidental quit events; only physical HOME exits on Wii.
-\t\tif result ~= nil and _G.WII_HOME_PRESSED then break end
-\tend
-end"""
-if source.count(old_call) != 1:
-    raise SystemExit("unexpected WiiLÖVE protected run call")
-source = source.replace(old_call, new_call, 1)
+		lua.script(R"lua(
+wiiStartupLog("07: direct game bootstrap entered")
+local main, loadError = love.filesystem.load("main.lua")
+assert(main, loadError or "could not load data/main.lua")
+wiiStartupLog("08: data/main.lua loaded")
+main()
+wiiStartupLog("09: data/main.lua initialized callbacks")
+local frame = love.run()
+assert(type(frame) == "function", "game love.run() did not return a frame callback")
+wiiStartupLog("10: game frame callback created")
+local frameCount = 0
+while true do
+  local result = frame()
+  frameCount = frameCount + 1
+  if frameCount == 1 then
+    wiiStartupLog("11: first game frame completed")
+  end
+  if _G.WII_HOME_PRESSED then
+    wiiStartupLog("12: HOME requested exit")
+    break
+  end
+  -- A non-HOME quit must not silently terminate the native application.
+  -- The HOME handler is the only supported exit path on this target.
+end
+)lua", "Gen1Recomp Wii Main Loop", sol::load_mode::text);'''
+if source.count(old) != 1:
+    raise SystemExit("unexpected WiiLÖVE main.cpp embedded boot invocation")
+source = source.replace(old, new, 1)
 path.write_text(source)
 PY
 
