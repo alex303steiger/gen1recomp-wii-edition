@@ -130,8 +130,8 @@ diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 +#include "lib/hash.hpp"
 +#include "lib/png_encode.hpp"
 +#include <cstdlib>
-+#include <stdexcept>
-+#include <memory>
+ #include <stdexcept>
+ #include <memory>
  #include <string>
  #include <tuple>
 @@ -175,4 +175,45 @@
