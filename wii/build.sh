@@ -366,5 +366,5 @@ print(f"  ZIP CRC: clean; boot.dol: {len(boot):,} bytes; icon: {width}x{height};
 print(f"  Required files: {len(required)} present")
 PY
 
-printf '\\nCreated and verified development package:\\n%s\\n' "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip"
+printf '\nCreated and verified development package:\n%s\n' "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip"
 printf 'This is a development build, not a verified release. Hardware testing is still required.\n'
