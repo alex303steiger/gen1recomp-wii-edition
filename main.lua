@@ -132,7 +132,7 @@ do
               if fallbackLoop then return fallbackLoop() end
               local drawn, result = pcall(function()
                 love.event.pump()
-                for e, a, b, c, d, touchMouse in WiiCompat.eventPollIterator() do
+                for e, a, b, c, d, touchMouse in eventPollIterator() do
                   if e == "quit" or (e == "keypressed" and a == "escape") then
                     return 1
                   elseif e == "gamepadpressed" and (b == "start" or b == "back") then
