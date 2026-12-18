@@ -350,7 +350,7 @@ with ZipFile(archive) as zf:
         raise SystemExit("boot.dol is empty")
     if boot != (app_dir / "boot.dol").read_bytes():
         raise SystemExit("archived boot.dol differs from staged boot.dol")
-    if icon[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or len(icon) < 24:
+    if icon[:8] != b"\x89PNG\r\n\x1a\n" or len(icon) < 24:
         raise SystemExit("icon.png is not a valid PNG")
     width, height = struct.unpack(">II", icon[16:24])
     if (width, height) != (128, 48):
