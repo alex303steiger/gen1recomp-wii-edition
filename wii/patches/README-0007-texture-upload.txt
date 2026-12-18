@@ -42,9 +42,9 @@ NOT VERIFIED
   - nothing on the Wii
 
 PREREQUISITE
-  The C++ side uploads an ImageData, so love.image.newImageData must exist on
-  the card. Path-based newImage already works today (love.lua maps it to the
-  Texture constructor). Ask for the Lua ImageData layer if it is not shipped.
+  0008-wiilove-image-data-and-hash.patch (applied immediately after 0007) now
+  provides love.image.newImageData, ImageData pixel access/PNG encoding, and
+  the love.data hash/hex services used by Gen1Recomp's importer.
 
 REPOSITORY FINDING - NEEDS A DECISION
   At current HEAD 22e5feb, wii/patches holds only 0001, 0002, 0003. Patch 0004
