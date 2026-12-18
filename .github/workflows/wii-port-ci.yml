@@ -48,6 +48,8 @@ jobs:
           grep -Fq 'main entered; SD filesystem mounted' /tmp/wiilove/src/wiilove/main.cpp
           grep -Fq 'GRRLIB_Init failed with code' /tmp/wiilove/src/wiilove/modules/graphics.cpp
           ! grep -Fq 'fatInitDefault()' /tmp/wiilove/src/wiilove/modules/filesystem.cpp
+          grep -Fq 'std::map<std::string, int> buttonMap' "$GITHUB_WORKSPACE/wii/build.sh"
+          grep -Fq 'std::map<std::string, int> classicButtonMap' "$GITHUB_WORKSPACE/wii/build.sh"
       - name: Install LuaJIT
         run: |
           sudo apt-get update
