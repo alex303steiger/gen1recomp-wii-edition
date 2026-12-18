@@ -124,7 +124,7 @@ diff --git a/data/love.lua b/data/love.lua
 diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 --- a/src/wiilove/love.cpp
 +++ b/src/wiilove/love.cpp
-@@ -21,6 +21,9 @@
+@@ -22,6 +22,9 @@
  // Libraries
  #include <sol/sol.hpp>
 +#include "lib/hash.hpp"
