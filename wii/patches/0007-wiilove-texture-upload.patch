@@ -269,4 +269,5 @@ index 3e1e96c..19523c8 100644
 +	};
 +
  	// Lua-based API
- 	lua.require_script("love", std::string(love_lua, love_lua + love_lua_size), false, "WiiLÖVE Lua API", sol::load_mode::text); }
+ 	lua.require_script("love", std::string(love_lua, love_lua + love_lua_size), false, "WiiLÖVE Lua API", sol::load_mode::text);
+ }
