@@ -312,5 +312,59 @@ mkdir -p "$ROOT/dist/wii"
   zip -qr -9 "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip" apps/Gen1Recomp
 )
 
-printf '\nCreated development package:\n%s\n' "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip"
+# Validate the exact archive that will be copied to the SD card. Check ZIP CRCs,
+# the HBC folder layout, required runtime files, XML metadata, and icon geometry.
+python3 - "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip" "$APP_DIR" <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+from xml.etree import ElementTree
+import struct
+import sys
+
+archive = Path(sys.argv[1])
+app_dir = Path(sys.argv[2])
+prefix = "apps/Gen1Recomp/"
+required = (
+    "boot.dol",
+    "icon.png",
+    "meta.xml",
+    "data/main.lua",
+    "data/conf.lua",
+    "data/src/platform/WiiCompat.lua",
+)
+if not archive.is_file() or archive.stat().st_size == 0:
+    raise SystemExit("Homebrew package is missing or empty")
+
+with ZipFile(archive) as zf:
+    bad = zf.testzip()
+    if bad:
+        raise SystemExit(f"ZIP CRC failure: {bad}")
+    names = set(zf.namelist())
+    missing = [prefix + name for name in required if prefix + name not in names]
+    if missing:
+        raise SystemExit("Homebrew package is missing: " + ", ".join(missing))
+    boot = zf.read(prefix + "boot.dol")
+    icon = zf.read(prefix + "icon.png")
+    metadata = zf.read(prefix + "meta.xml")
+    if not boot:
+        raise SystemExit("boot.dol is empty")
+    if boot != (app_dir / "boot.dol").read_bytes():
+        raise SystemExit("archived boot.dol differs from staged boot.dol")
+    if icon[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or len(icon) < 24:
+        raise SystemExit("icon.png is not a valid PNG")
+    width, height = struct.unpack(">II", icon[16:24])
+    if (width, height) != (128, 48):
+        raise SystemExit(f"Homebrew icon must be 128x48, got {width}x{height}")
+    root = ElementTree.fromstring(metadata)
+    if root.tag != "app" or root.findtext("name") != "Gen1Recomp Wii Edition":
+        raise SystemExit("meta.xml does not identify Gen1Recomp Wii Edition")
+    if boot != (app_dir / "boot.dol").read_bytes():
+        raise SystemExit("boot.dol archive verification mismatch")
+
+print(f"Verified Homebrew package: {archive}")
+print(f"  ZIP CRC: clean; boot.dol: {len(boot):,} bytes; icon: {width}x{height}; metadata: valid")
+print(f"  Required files: {len(required)} present")
+PY
+
+printf '\\nCreated and verified development package:\\n%s\\n' "$ROOT/dist/gen1recomp-wii-homebrew-dev.zip"
 printf 'This is a development build, not a verified release. Hardware testing is still required.\n'
