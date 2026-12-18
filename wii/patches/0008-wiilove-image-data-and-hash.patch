@@ -124,14 +124,14 @@ diff --git a/data/love.lua b/data/love.lua
 diff --git a/src/wiilove/love.cpp b/src/wiilove/love.cpp
 --- a/src/wiilove/love.cpp
 +++ b/src/wiilove/love.cpp
-@@ -21,4 +21,9 @@
+@@ -21,6 +21,9 @@
  // Libraries
  #include <sol/sol.hpp>
 +#include "lib/hash.hpp"
 +#include "lib/png_encode.hpp"
 +#include <cstdlib>
-+#include <memory>
 +#include <stdexcept>
++#include <memory>
  #include <string>
  #include <tuple>
 @@ -175,4 +175,45 @@
