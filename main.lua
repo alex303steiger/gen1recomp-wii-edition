@@ -18,6 +18,10 @@ end
 -- WiiLÖVE is a separate Wii Lua framework, not full LÖVE 11.5.
 -- Install only the compatibility aliases it genuinely supports.
 local WiiCompat = require("src.platform.WiiCompat")
+-- Keep the iterator local to this game loop; do not depend on a global boot
+-- script variable being installed by WiiLÖVE.
+local eventPollIterator = WiiCompat.eventPollIterator
+assert(type(eventPollIterator) == "function", "WiiCompat.eventPollIterator is unavailable")
 local IS_WII = WiiCompat.install()
 
 

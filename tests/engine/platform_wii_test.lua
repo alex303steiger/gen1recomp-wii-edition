@@ -31,6 +31,7 @@ _G.love = {
 }
 package.loaded["src.platform.WiiCompat"] = nil
 local WiiCompat = require("src.platform.WiiCompat")
+eq(type(_G.eventPollIterator), "function", "Wii event iterator global bridge is registered")
 eq(WiiCompat.install(), true, "WiiLÖVE detected")
 eq(WiiCompat.isWii(), true, "Wii runtime state exposed")
 eq(love.system.getOS(), "Wii", "LÖVE OS compatibility name")
@@ -150,6 +151,7 @@ eq(quitRequested, true, "HOME requests orderly application quit")
 local wiiPoll = function() end
 love.event.poll = wiiPoll
 eq(WiiCompat.eventPollIterator(), wiiPoll, "Wii event poll is used as iterator")
+eq(_G.eventPollIterator(), wiiPoll, "global Wii event poll bridge is callable")
 
 package.loaded["src.core.Platform"] = nil
 local Platform = require("src.core.Platform")
