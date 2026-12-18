@@ -46,10 +46,8 @@ PREREQUISITE
   provides love.image.newImageData, ImageData pixel access/PNG encoding, and
   the love.data hash/hex services used by Gen1Recomp's importer.
 
-REPOSITORY FINDING - NEEDS A DECISION
-  At current HEAD 22e5feb, wii/patches holds only 0001, 0002, 0003. Patch 0004
-  (wiilove wiimote string button keys) is gone from both that directory and
-  the PATCHES array in build.sh, even though the Wii Remote fix it carried was
-  confirmed working on your console. A fresh build from this branch will not
-  apply it. Either restore 0004 or confirm the new native bootstrap made it
-  unnecessary before trusting a rebuild.
+WIIMOTE BUTTON-KEY COMPATIBILITY
+  The standalone 0004 patch is not in the runtime patch series. Its two
+  std::map key-type corrections are applied directly by wii/build.sh after
+  the upstream patches: buttonMap and classicButtonMap use std::string keys.
+  The Wii CI source check verifies both substitutions are present.
