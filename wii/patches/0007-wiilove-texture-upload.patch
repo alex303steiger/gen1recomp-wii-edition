@@ -236,7 +236,7 @@ index 3e1e96c..19523c8 100644
  #include <string>
  #include <tuple>
  
-@@ -251,6 +253,34 @@ void init(lua_State *s, int argc, char **argv) {
+@@ -251,7 +253,35 @@ void init(lua_State *s, int argc, char **argv) {
  		"release", &love::graphics::Texture::release
  	);
  
@@ -270,4 +270,5 @@ index 3e1e96c..19523c8 100644
 +
  	// Lua-based API
  	lua.require_script("love", std::string(love_lua, love_lua + love_lua_size), false, "WiiLÖVE Lua API", sol::load_mode::text);
+ 	love::filesystem::logStartup("love: API initialization complete");
  }
