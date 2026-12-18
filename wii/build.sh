@@ -9,6 +9,7 @@ PATCHES=(
   "$ROOT/wii/patches/0001-wiilove-filesystem-api.patch"
   "$ROOT/wii/patches/0002-wiilove-sol2-optional-emplace.patch"
   "$ROOT/wii/patches/0003-wiilove-startup-diagnostics.patch"
+  "$ROOT/wii/patches/0007-wiilove-texture-upload.patch"
 )
 
 fail() {
